@@ -1,1 +1,30 @@
-Welcome to the SunSynk_HA_Integration wiki!
+# Sunsynk / Deye Solar Inverter — Home Assistant Integration
+
+A native Home Assistant integration for monitoring and controlling **Sunsynk** and **Deye** hybrid solar inverters via the Sunsynk cloud API. No add-on, no YAML, no Docker container — everything is configured through the Home Assistant UI.
+
+## Why this integration exists
+
+The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with the Sunsynk cloud, so cloud polling is the only option. The existing community solution was an **add-on** (a separate sidecar process), not a real HA integration — meaning no proper device model, no entity registry, no Config Flow UI, and no HACS update support. This integration was written from scratch as a proper native component.
+
+## Pages
+
+| Page | Description |
+|---|---|
+| [Installation](Installation) | HACS and manual install steps |
+| [Configuration](Configuration) | Initial setup — API server, credentials, serials |
+| [Solar Forecast](Solar-Forecast) | Predicted PV yield, irradiance and weather sensors |
+| [Entities Reference](Entities-Reference) | Full list of sensors, numbers and switches |
+| [Dashboard](Dashboard) | Auto-generated Lovelace dashboard — how it works and how to customise |
+| [Automations](Automations) | Ready-to-use automation examples |
+| [Troubleshooting](Troubleshooting) | Common problems and fixes |
+| [Architecture](Architecture) | Code structure, API details, developer notes |
+
+## Quick facts
+
+- **Inverter access:** Sunsynk cloud API (`api.sunsynk.net` or `pv.inteless.com`)
+- **Poll interval:** configurable, default 5 minutes (300 s), minimum 60 s
+- **Platforms:** `sensor`, `number`, `switch`, `text`
+- **Entities per inverter:** ~60 sensors, ~30 numbers, ~25 switches, ~6 text entities
+- **Solar Forecast:** 6 additional sensors via [Open-Meteo](https://open-meteo.com) (free, no API key)
+- **HA version:** 2024.1 or newer
+- **GitHub:** https://github.com/MarcinG81/SunSynk_HA_Integration
