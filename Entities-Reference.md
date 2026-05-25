@@ -261,6 +261,42 @@ Time slot start times are writable text entities (format: `HH:MM`).
 
 ---
 
+## Solar Forecast entities
+
+Created only when Solar Forecast is configured (panel kWp set in options). All entities belong to the **Solar Forecast** device.
+
+| Entity ID | Friendly Name | Unit |
+|---|---|---|
+| `sensor.solar_forecast_today` | Today | kWh |
+| `sensor.solar_forecast_tomorrow` | Tomorrow | kWh |
+| `sensor.solar_forecast_cloud_cover` | Cloud Cover | % |
+| `sensor.solar_forecast_precipitation` | Precipitation | mm |
+| `sensor.solar_forecast_ghi` | GHI | W/m² |
+| `sensor.solar_forecast_dni` | DNI | W/m² |
+
+---
+
+## Tariff Manager entities
+
+Created only when a price sensor is configured in options. Entities are attached to the first inverter's device.
+
+### Switch
+
+| Entity ID | Friendly Name | Notes |
+|---|---|---|
+| `switch.{prefix}_tariff_manager` | Tariff Manager | Starts OFF — must be enabled manually |
+
+### Sensors
+
+| Entity ID | Friendly Name | States | Notes |
+|---|---|---|---|
+| `sensor.{prefix}_tariff_mode` | Tariff Mode | `disabled` · `idle` · `charging` · `discharging` | Updates in real time |
+| `sensor.{prefix}_tariff_price_quality` | Tariff Price Quality | `ok` · `stale` · `unavailable` · `invalid` · `not_found` | Diagnostic entity |
+
+See [Tariff Manager](Tariff-Manager) for full documentation.
+
+---
+
 ## State classes and long-term statistics
 
 Entities with `state_class: total_increasing` (energy counters) are automatically included in HA's **Long-Term Statistics** and visible in the **Energy Dashboard**. You can use them in:

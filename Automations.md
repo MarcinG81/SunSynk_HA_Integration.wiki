@@ -264,39 +264,75 @@ automation:
 
 ---
 
-## Time-of-use tariff automation
+## Time-of-use tariff
 
-For inverters on time-of-use electricity tariffs — charge battery during cheap off-peak hours, sell during expensive peak hours.
+> **Built-in feature available** — v1.6.0 added the [Tariff Manager](Tariff-Manager), which handles cheap-rate charging and expensive-rate discharging automatically based on any HA price sensor. No automations needed — configure it through **Settings → Devices & Services → Sunsynk → Configure**.
+
+If you prefer manual control or need logic the Tariff Manager doesn't cover, use these as a starting point:
+
+### Charge during off-peak, sell during peak (time-based)
 
 ```yaml
 automation:
   - alias: "TOU — cheap rate: charge battery"
     trigger:
       - platform: time
-        at: "00:00:00"   # cheap rate starts midnight
+        at: "00:00:00"
     action:
       - service: number.set_value
         target:
           entity_id: number.{prefix}_setting_charge_current
         data:
           value: 100
-      - service: switch.turn_on
-        target:
-          entity_id: switch.{prefix}_setting_solar_sell
-      - service: number.set_value
-        target:
-          entity_id: number.{prefix}_setting_sys_work_mode
-        data:
-          value: 0   # Selling first / charge from grid enabled
 
   - alias: "TOU — peak rate: sell from battery"
     trigger:
       - platform: time
-        at: "16:00:00"   # peak rate starts 4pm
+        at: "16:00:00"
     action:
       - service: number.set_value
         target:
           entity_id: number.{prefix}_setting_discharge_current
         data:
           value: 100
+
+  - alias: "TOU — restore normal after peak"
+    trigger:
+      - platform: time
+        at: "20:00:00"
+    action:
+      - service: number.set_value
+        target:
+          entity_id: number.{prefix}_setting_discharge_current
+        data:
+          value: 50
+```
+
+### React to Tariff Manager mode changes
+
+Trigger other automations when the Tariff Manager changes mode:
+
+```yaml
+automation:
+  - alias: "Notify when tariff charging starts"
+    trigger:
+      - platform: state
+        entity_id: sensor.{prefix}_tariff_mode
+        to: "charging"
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: "🔋 Cheap rate charging"
+          message: "Battery charging at cheap rate. SOC: {{ states('sensor.{prefix}_battery_soc') }}%"
+
+  - alias: "Notify when tariff discharging starts"
+    trigger:
+      - platform: state
+        entity_id: sensor.{prefix}_tariff_mode
+        to: "discharging"
+    action:
+      - service: notify.mobile_app_your_phone
+        data:
+          title: "💰 Selling to grid"
+          message: "Battery discharging at peak rate. SOC: {{ states('sensor.{prefix}_battery_soc') }}%"
 ```

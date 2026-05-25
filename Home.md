@@ -13,6 +13,7 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 | [Installation](Installation) | HACS and manual install steps |
 | [Configuration](Configuration) | Initial setup — API server, credentials, serials |
 | [Solar Forecast](Solar-Forecast) | Predicted PV yield, irradiance and weather sensors |
+| [Tariff Manager](Tariff-Manager) | Automatic battery charging & discharging based on electricity price |
 | [Entities Reference](Entities-Reference) | Full list of sensors, numbers and switches |
 | [Dashboard](Dashboard) | Auto-generated Lovelace dashboard — how it works and how to customise |
 | [Automations](Automations) | Ready-to-use automation examples |
@@ -26,5 +27,6 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 - **Platforms:** `sensor`, `number`, `switch`, `text`
 - **Entities per inverter:** ~60 sensors, ~30 numbers, ~25 switches, ~6 text entities
 - **Solar Forecast:** 6 additional sensors via [Open-Meteo](https://open-meteo.com) (free, no API key)
+- **Tariff Manager:** automatic charging/discharging based on any HA price sensor
 - **HA version:** 2024.1 or newer
 - **GitHub:** https://github.com/MarcinG81/SunSynk_HA_Integration

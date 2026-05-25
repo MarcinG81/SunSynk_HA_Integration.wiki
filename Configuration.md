@@ -48,6 +48,7 @@ You can change:
 - **Inverter Serial Number(s)** — add or remove inverters
 - **Refresh Interval** — adjust polling frequency
 - **Solar Forecast** fields — enable or disable predicted yield sensors (see [Solar Forecast](Solar-Forecast))
+- **Tariff Manager** fields — configure automatic charging/discharging based on electricity price (see [Tariff Manager](Tariff-Manager))
 
 Saving options triggers a **full reload** of the integration (all entities briefly become unavailable during reload).
 
