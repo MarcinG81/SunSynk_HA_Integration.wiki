@@ -98,6 +98,20 @@ Both fields must be filled together; leave both blank for always-on.
 
 ---
 
+## Adjusting thresholds from the UI
+
+All Tariff Manager thresholds, currents and SOC limits are exposed as **Number entities** in the **Config** entity category. You can change them directly from:
+
+- The auto-generated **Settings** dashboard view — a dedicated "Tariff Manager Configuration" card shows all eight number entities
+- **Settings → Devices & Services → Sunsynk → your device** — scroll to Config entities
+- Any Lovelace card using those entity IDs
+
+Changes take effect immediately — no restart or re-configure needed. The manager re-evaluates the current price and SOC as soon as a value is changed.
+
+Config entity IDs follow the pattern `number.{prefix}_tariff_{key}`. See [Entities Reference](Entities-Reference#number-entities-config) for the full list.
+
+---
+
 ## Entities
 
 ### Tariff Manager `switch`

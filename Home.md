@@ -27,6 +27,9 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 - **Platforms:** `sensor`, `number`, `switch`, `text`
 - **Entities per inverter:** ~60 sensors, ~30 numbers, ~25 switches, ~6 text entities
 - **Solar Forecast:** 6 additional sensors via [Open-Meteo](https://open-meteo.com) (free, no API key)
-- **Tariff Manager:** automatic charging/discharging based on any HA price sensor
+- **Tariff Manager:** automatic charging/discharging based on any HA price sensor; all thresholds adjustable as Number entities
+- **HA Diagnostics:** download a full diagnostic snapshot from the integration page
+- **HA Repairs:** integration raises issues automatically on auth failure or inverter going offline
+- **HA Services:** `force_charge`, `force_discharge`, `set_work_mode` for use in automations
 - **HA version:** 2024.1 or newer
 - **GitHub:** https://github.com/MarcinG81/SunSynk_HA_Integration

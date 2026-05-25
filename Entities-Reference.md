@@ -293,6 +293,23 @@ Created only when a price sensor is configured in options. Entities are attached
 | `sensor.{prefix}_tariff_mode` | Tariff Mode | `disabled` · `idle` · `charging` · `discharging` | Updates in real time |
 | `sensor.{prefix}_tariff_price_quality` | Tariff Price Quality | `ok` · `stale` · `unavailable` · `invalid` · `not_found` | Diagnostic entity |
 
+### Number entities (Config)
+
+All Tariff Manager thresholds and currents are exposed as writable Number entities in the **Config** entity category. Changes apply immediately without restarting the integration.
+
+| Entity ID | Friendly Name | Unit | Range | Notes |
+|---|---|---|---|---|
+| `number.{prefix}_tariff_cheap_threshold` | Tariff Cheap Threshold | currency | −1 – 10 | Price at or below which charging activates |
+| `number.{prefix}_tariff_cheap_charge_current` | Tariff Cheap Charge Current | A | 0 – 300 | Charge current during cheap rate |
+| `number.{prefix}_tariff_normal_charge_current` | Tariff Normal Charge Current | A | 0 – 300 | Charge current restored when cheap rate ends |
+| `number.{prefix}_tariff_charge_target_soc` | Tariff Charge Target SOC | % | 0 – 100 | Stop charging at this SOC |
+| `number.{prefix}_tariff_expensive_threshold` | Tariff Expensive Threshold | currency | −1 – 10 | Price at or above which discharging activates |
+| `number.{prefix}_tariff_peak_discharge_current` | Tariff Peak Discharge Current | A | 0 – 300 | Discharge current during expensive rate |
+| `number.{prefix}_tariff_normal_discharge_current` | Tariff Normal Discharge Current | A | 0 – 300 | Discharge current restored when expensive rate ends |
+| `number.{prefix}_tariff_discharge_min_soc` | Tariff Discharge Min SOC | % | 0 – 100 | Stop discharging at this SOC |
+
+> Config entities are hidden by default in the entity list. They are visible on the device page and in the auto-generated dashboard's **Settings** view.
+
 See [Tariff Manager](Tariff-Manager) for full documentation.
 
 ---

@@ -19,6 +19,19 @@ Then restart HA and reproduce the problem. Disable debug logging again afterward
 
 ---
 
+## HA Repairs
+
+The integration raises issues automatically in the HA **Repair** dashboard (**Settings → System → Repairs**):
+
+| Issue | Severity | Cause | Clears when |
+|---|---|---|---|
+| Sunsynk authentication failed | Error | Cloud API rejected credentials | Next successful authentication |
+| Inverter {serial} is offline | Warning | No data returned for a serial number | Next successful data fetch for that serial |
+
+These replace log hunting for the most common failure modes — check Repairs first before enabling debug logging.
+
+---
+
 ## Authentication problems
 
 ### "Invalid credentials" on setup
