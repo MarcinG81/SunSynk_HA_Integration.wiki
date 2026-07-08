@@ -51,6 +51,10 @@ These replace log hunting for the most common failure modes — check Repairs fi
 
 The integration stores credentials in the HA config entry (HA's built-in encrypted storage). If credentials are lost after restart, your HA secrets/storage may have an issue. Try deleting and re-adding the integration.
 
+### I changed my Sunsynk portal password and the integration stopped working
+
+Since v1.6.17 you don't need to delete and re-add the integration. Go to **Settings → Devices & Services → Sunsynk → Configure** and update the **Password** field (leave it blank to keep the old one, fill it in to change it). See [Configuration → Updating your login credentials](Configuration#updating-your-login-credentials).
+
 ---
 
 ## No data / sensors unavailable
@@ -129,7 +133,7 @@ The forecast cards are only included in the auto-generated dashboard when foreca
 ### Forecast kWh values seem too high or too low
 
 - Verify your **panel kWp** value — this is the peak DC power of all your panels combined (e.g. 20 panels × 400W = 8.0 kWp)
-- Adjust **performance ratio** — typical values: new system 0.80, older/dusty system 0.70, premium modern inverter 0.85
+- Since v1.6.18 you shouldn't need to hand-tune the **performance ratio** for long — the integration learns a ratio per calendar month from your actual `pv.etoday` output and overrides the configured value once it has a few days of samples for that month (see [Solar Forecast → Self-calibrating performance ratio](Solar-Forecast#self-calibrating-performance-ratio)). Check `sensor.solar_forecast_performance_ratio_calibrated` to see what's currently being applied. Early in a new month, or right after enabling forecast, it still falls back to the configured seed value (typical: new system 0.80, older/dusty system 0.70, premium modern inverter 0.85)
 - The forecast uses GHI (horizontal irradiance) and does not account for panel tilt or azimuth — tilted south-facing panels will usually outperform the forecast on clear days, while flat or north-facing panels may underperform
 
 ### GHI/DNI sensors show 0 at night

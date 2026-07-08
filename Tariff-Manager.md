@@ -186,10 +186,9 @@ All notifications use the ID `sunsynk_tariff` so they replace each other rather 
 
 ## Dashboard
 
-When the Tariff Manager is configured, two cards are automatically added to the auto-generated dashboard:
+*Since v1.6.6, always visible since v1.6.8.* The auto-generated dashboard has a dedicated **Tariff** view (tab) with the enable switch, current mode, price quality, all thresholds/currents as editable Number entities, and a 24-hour history graph of mode + battery SOC. If no price sensor is configured yet, this tab shows a prompt linking to the integration settings instead of empty cards.
 
-- **Overview view** — Tariff Manager card with the enable switch and current mode sensor
-- **Charts view** — history graph showing Tariff Mode and Battery SOC over the last 24 hours
+A compact **Tariff Manager** card (enable switch + mode) also appears in the **Overview** view when a price sensor is configured. See [Dashboard](Dashboard#tariff) for details.
 
 ---
 

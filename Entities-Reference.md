@@ -154,6 +154,7 @@ See [Solar Forecast](Solar-Forecast) for full details.
 | `sensor.solar_forecast_precipitation` | Solar Forecast Precipitation | mm |
 | `sensor.solar_forecast_ghi` | Solar Forecast GHI | W/m² |
 | `sensor.solar_forecast_dni` | Solar Forecast DNI | W/m² |
+| `sensor.solar_forecast_performance_ratio_calibrated` | Solar Forecast Performance Ratio (Calibrated) | — |
 
 ---
 
@@ -273,6 +274,7 @@ Created only when Solar Forecast is configured (panel kWp set in options). All e
 | `sensor.solar_forecast_precipitation` | Precipitation | mm |
 | `sensor.solar_forecast_ghi` | GHI | W/m² |
 | `sensor.solar_forecast_dni` | DNI | W/m² |
+| `sensor.solar_forecast_performance_ratio_calibrated` | Performance Ratio (Calibrated) | — |
 
 ---
 

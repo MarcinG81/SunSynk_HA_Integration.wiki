@@ -1,6 +1,6 @@
 # Solar Forecast
 
-The integration can fetch weather and solar irradiance data from [Open-Meteo](https://open-meteo.com) — a free, open-source weather API that requires no account and no API key. This produces six additional sensor entities that show predicted PV yield and current weather conditions.
+The integration can fetch weather and solar irradiance data from [Open-Meteo](https://open-meteo.com) — a free, open-source weather API that requires no account and no API key. This produces seven additional sensor entities that show predicted PV yield, current weather conditions, and the self-calibrating performance ratio behind the forecast.
 
 ---
 
@@ -16,6 +16,7 @@ All forecast sensors appear under a virtual device called **Solar Forecast** in 
 | `sensor.solar_forecast_precipitation` | mm | Precipitation for the current hour |
 | `sensor.solar_forecast_ghi` | W/m² | Global Horizontal Irradiance — total solar energy hitting a horizontal surface |
 | `sensor.solar_forecast_dni` | W/m² | Direct Normal Irradiance — solar energy from the direct beam |
+| `sensor.solar_forecast_performance_ratio_calibrated` | — | *(diagnostic, since 1.6.18)* The learned performance ratio currently applied to the active calendar month — see [Self-calibrating performance ratio](#self-calibrating-performance-ratio) below |
 
 > **Note on entity IDs:** Entity IDs are generated from the device name "Solar Forecast" combined with the entity name. If your HA already has an entity named `solar_forecast_today` from another integration, HA will append `_2` to avoid conflicts. Check the actual entity IDs in Settings → Devices & Services → Solar Forecast.
 
@@ -37,6 +38,21 @@ This is a standard simplified PV yield calculation (PVWatts method). It does not
 
 ---
 
+## Self-calibrating performance ratio
+
+*Since v1.6.18.* Instead of using one fixed `performance_ratio` forever, the integration now **learns a separate ratio for each calendar month**:
+
+- On every forecast refresh, it compares that day's actual PV generation (`pv.etoday`, summed across all configured inverters) against what the irradiance model would have predicted with a ratio of 1
+- When the day rolls over, the observed ratio is folded into an exponential moving average (α = 0.2) for that calendar month, so recent days count more than old ones but a single unusual day can't swing the estimate
+- Days where the irradiance model predicts less than 0.5 kWh are skipped (too noisy to calibrate from), and the learned ratio is clamped to 0.3–1.1
+- Each month therefore converges on its own ratio over time — e.g. December's ratio ends up lower than June's to reflect sun angle, without you doing anything
+
+The configured **Performance Ratio** option is now only the *seed* value: it's used for a given month until enough daily samples have accumulated, after which the learned monthly ratio takes over automatically. The currently-applied ratio for the active month is exposed as the **Performance Ratio (Calibrated)** diagnostic sensor (`sensor.solar_forecast_performance_ratio_calibrated`).
+
+Learned ratios are stored in HA's storage (per config entry) and persist across restarts. There is nothing to configure — this runs automatically once forecast is enabled.
+
+---
+
 ## Setup
 
 1. Go to **Settings → Devices & Services → Sunsynk → Configure**
@@ -47,11 +63,11 @@ This is a standard simplified PV yield calculation (PVWatts method). It does not
 | **Panel Peak Power (kWp)** | Yes | Total installed panel capacity in kilowatt-peak. This is the only field required to enable forecast. |
 | **Latitude** | No | Your location latitude. Defaults to your HA home location if left blank. |
 | **Longitude** | No | Your location longitude. Defaults to your HA home location if left blank. |
-| **Performance Ratio** | No | Efficiency factor 0–1. Default `0.80`. |
+| **Performance Ratio** | No | Efficiency factor 0–1. Default `0.80`. Used as the seed value per month until self-calibration (see above) has enough samples to take over. |
 
 **Leave Panel kWp blank** to disable the forecast feature entirely (no forecast entities will be created).
 
-3. Click **Submit** — the integration reloads and the six forecast sensors appear in HA.
+3. Click **Submit** — the integration reloads and the seven forecast sensors appear in HA.
 
 ---
 
@@ -75,7 +91,7 @@ Forecast data refreshes every **30 minutes**. Open-Meteo updates its forecast mo
 - Forecast accuracy drops beyond 2 days — this integration only fetches 2 days
 - GHI-based yield estimation does not account for panel orientation, tilt angle or shading
 - Real output will be lower during high-temperature days (panels lose ~0.4%/°C above 25°C)
-- The performance ratio covers most real-world derating but is a static factor — it doesn't adjust dynamically for temperature
+- Since v1.6.18 the performance ratio is learned per month from your own system's actual output (see [above](#self-calibrating-performance-ratio)), so seasonal derating (soiling, sun angle, average temperature) is captured automatically — it just takes a few days per month to converge
 
 For a perfect forecast, pair this with [Solcast](https://solcast.com) (separate HACS integration) which provides rooftop-specific satellite-based forecasts.
 

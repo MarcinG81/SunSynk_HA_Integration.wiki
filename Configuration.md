@@ -45,12 +45,26 @@ To change settings after initial setup:
 **Settings → Devices & Services → Sunsynk → Configure**
 
 You can change:
+- **API Server, Email, Password** — since v1.6.17 (see [below](#updating-your-login-credentials))
 - **Inverter Serial Number(s)** — add or remove inverters
 - **Refresh Interval** — adjust polling frequency
 - **Solar Forecast** fields — enable or disable predicted yield sensors (see [Solar Forecast](Solar-Forecast))
 - **Tariff Manager** fields — configure automatic charging/discharging based on electricity price (see [Tariff Manager](Tariff-Manager))
 
 Saving options triggers a **full reload** of the integration (all entities briefly become unavailable during reload).
+
+---
+
+## Updating your login credentials
+
+*Since v1.6.17.* If you change your Sunsynk/Deye portal password, or need to switch the account email or API server, you no longer need to delete and re-add the integration:
+
+1. Go to **Settings → Devices & Services → Sunsynk → Configure**
+2. Update **API Server**, **Email** and/or **Password** as needed
+3. Leave **Password** blank to keep the currently saved password unchanged
+4. Click **Submit**
+
+The new credentials are re-validated against the Sunsynk API before saving — if they're rejected, the form shows an error and nothing is changed. Switching to an account/API-server combination that's already used by another Sunsynk config entry in this HA instance is also rejected, to avoid two entries fighting over the same account.
 
 ---
 

@@ -40,6 +40,9 @@ The main view. Uses `type: panel` for a full-width layout. Contains (top to bott
 - Two tile cards showing today's and tomorrow's predicted kWh yield
 - Weather conditions glance: cloud cover, precipitation, GHI, DNI
 
+**Tariff Manager** (only shown if Tariff Manager is configured):
+- Compact entities card with the enable switch and current mode — see the dedicated **Tariff** view below for full controls and history
+
 **Today's Energy** — six-entity glance card:
 - PV generated, load consumed, battery charged, battery discharged, grid import, grid export
 
@@ -61,6 +64,16 @@ All writable entities grouped logically:
 - **Active Days** — enable/disable sell schedule per day of week
 - **Generator** — start/on/off thresholds, charge enable, time slot enables
 
+### Tariff
+
+*Since v1.6.6.* Dedicated view for the [Tariff Manager](Tariff-Manager). Always present in the sidebar — if no **Electricity Price Sensor** is configured yet, it shows a markdown card linking directly to the integration's settings instead of empty cards.
+
+When a price sensor is configured, it contains:
+- **Tariff Manager** — enable switch, current mode, price quality
+- **Cheap-rate Charging** — threshold, charge current, normal current, target SOC (Number entities, editable inline)
+- **Peak-rate Discharging** — threshold, discharge current, normal current, minimum SOC (Number entities, editable inline)
+- **Tariff Mode & Battery SOC** — 24-hour history graph
+
 ### Diagnostics
 
 Detailed read-only data for troubleshooting:
@@ -76,6 +89,8 @@ Detailed read-only data for troubleshooting:
 The Power Flow Card is **bundled with this integration** — you do not need to install it separately from HACS. It is served at `/sunsynk/sunsynk-power-flow-card.js` and registered as a frontend resource automatically on startup.
 
 The card version bundled is **v7.3.3 by slipx06**. See the [original project](https://github.com/slipx06/sunsynk-power-flow-card) for full documentation on all card options.
+
+> **If you customise the card manually** (Option B/C below): the card expects specific numbered entity keys like `pv1_power_186`, `battery_soc_184`, `grid_power_169` — not plain names like `pv1_power`. The auto-generated dashboard already uses the correct keys (fixed in v1.6.16); if you copy the card config into your own dashboard, keep those numbered keys or the power flow diagram will silently fail to render.
 
 ---
 
