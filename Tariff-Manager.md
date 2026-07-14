@@ -192,6 +192,16 @@ A compact **Tariff Manager** card (enable switch + mode) also appears in the **O
 
 ---
 
+## Interaction with Sunsynk time slots
+
+Neither the Tariff Manager nor the inverter's Sunsynk time slots strictly takes precedence. They control different settings and work together.
+
+The Tariff Manager only changes the inverter's global `chargeCurrent` and `dischargeCurrent` limits according to the electricity price, battery SOC and the Tariff Manager's active schedule. It does **not** modify or disable the Sunsynk time slots, their SOC targets, grid-charge settings or sell-power limits.
+
+When their active periods overlap, the inverter continues to apply the configured Sunsynk time-slot rules using the current limits selected by the Tariff Manager. The resulting behaviour therefore depends on both configurations. For example, increasing `chargeCurrent` through the Tariff Manager does not override a time slot that does not permit grid charging.
+
+---
+
 ## Example: Octopus Agile
 
 Octopus Agile prices are typically cheapest between 00:00–06:00 and most expensive between 16:00–19:00. A typical configuration:
