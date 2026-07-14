@@ -200,6 +200,16 @@ The Tariff Manager only changes the inverter's global `chargeCurrent` and `disch
 
 When their active periods overlap, the inverter continues to apply the configured Sunsynk time-slot rules using the current limits selected by the Tariff Manager. The resulting behaviour therefore depends on both configurations. For example, increasing `chargeCurrent` through the Tariff Manager does not override a time slot that does not permit grid charging.
 
+### Important limitation: tariff-only charging
+
+The current Tariff Manager cannot guarantee that grid charging occurs **only** while the tariff is cheap. If a 24-hour Sunsynk time slot has grid charging enabled, the inverter can continue charging outside the cheap-price period using the configured **Normal charge current**. The Tariff Manager changes the current limit, but it does not turn the time slot's grid-charge permission on or off.
+
+Conversely, when the tariff is cheap but the active Sunsynk time slot does not permit grid charging, the Tariff Manager cannot start grid charging by itself. Setting the cheap-rate current only changes the global current limit.
+
+Setting the normal charge current to `0 A` is not currently supported by the Tariff Manager configuration and is not recommended as a workaround, because `chargeCurrent` is a global limit and may also prevent the battery from charging from solar.
+
+Until native time-slot switching is added to the Tariff Manager, tariff-only grid charging requires a Home Assistant automation that turns `switch.{prefix}_setting_time1on` on when the price is cheap and off when the cheap period ends. Configure the corresponding Sunsynk time slot, SOC target and days of the week as required.
+
 ---
 
 ## Example: Octopus Agile
