@@ -14,6 +14,7 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 | [Configuration](Configuration) | Initial setup — API server, credentials, serials |
 | [Solar Forecast](Solar-Forecast) | Predicted PV yield, irradiance and weather sensors |
 | [Tariff Manager](Tariff-Manager) | Automatic battery charging & discharging based on electricity price |
+| [Virtual Slot Scheduler](Virtual-Slot-Scheduler) *(experimental, unreleased)* | Up to 10 HA-side charge/discharge windows resolved onto physical time slots 1 & 2 |
 | [Entities Reference](Entities-Reference) | Full list of sensors, numbers and switches |
 | [Dashboard](Dashboard) | Auto-generated Lovelace dashboard — how it works and how to customise |
 | [Automations](Automations) | Ready-to-use automation examples |
