@@ -1,12 +1,12 @@
 # Virtual Slot Scheduler
 
-> **Status: released in 1.7.0.** Ships disabled by default (same pattern
-> as the Tariff Manager switch) — turning it on takes ownership of
-> physical time slots 1 & 2, so read this whole page before enabling it.
-> Virtual slot charging/discharging was confirmed working against real
-> hardware during testing on the `feature/tariff-virtual-slots` branch;
-> if you hit anything that doesn't match this page, please open an
-> issue. Follow-up on [discussion #10](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/10) and [issue #11](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/11).
+> **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1.**
+> Ships disabled by default (same pattern as the Tariff Manager switch) —
+> turning it on takes ownership of physical time slots 1 & 6, so read this
+> whole page before enabling it. If you installed 1.7.0 and a virtual slot
+> with a start time later than another slot's didn't seem to do anything,
+> that's the bug fixed in 1.7.1 — see "Known limitations" below.
+> Follow-up on [discussion #10](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/10) and [issue #11](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/11).
 
 ## The problem this solves
 
@@ -20,26 +20,35 @@ still claims charging is active. See the ["Interaction with Sunsynk time
 slots"](Tariff-Manager#interaction-with-sunsynk-time-slots) section on
 the Tariff Manager page for the full writeup of that limitation.
 
-Sunsynk/Deye time-of-use slots complicate a straightforward fix: a slot
-has **no independent end time** — it runs from its own start time until
-whichever slot has the next start time (slot 6 wraps to slot 1 the
-following day). That makes it impossible to freely toggle a single slot
-on/off at an arbitrary price-driven moment without disturbing the rest of
-the day's schedule if other slots are also configured manually.
+Sunsynk/Deye time-of-use slots complicate a straightforward fix. Per
+Sunsynk's own support article ["Avoiding Conflicts in the System Mode
+Timer"](https://support.sunsynk.com/support/solutions/articles/103000400771-avoiding-conflicts-in-the-system-mode-timer):
+the 6 slots **must** be set chronologically — each slot's start time must
+be later than the previous one — and **only Timer 6 is allowed to roll
+across midnight into Timer 1**. No other pair can wrap, and a
+lower-numbered slot with a *later* time-of-day than a higher-numbered one
+is exactly the "conflict" that article warns about — the inverter won't
+reliably act on the out-of-order slot.
 
 ## How it works
 
 The Virtual Slot Scheduler takes **exclusive ownership of physical time
-slots 1 and 2** (slots 3-6 are turned off once and left alone — nothing
-you've configured manually there is touched) and treats them as a
-rolling pair:
+slots 1 and 6** — the only pair the firmware actually supports wrapping
+past midnight (slots 2-5 are turned off once and left alone; nothing
+you've configured manually there is touched).
 
-- One physical slot is always **current** — its start time is `<= now`
-  and it holds whatever should be in force right now.
-- The other is **next** — pre-armed with the next known time-based
-  transition from your virtual schedule.
-- When "now" reaches the armed slot's start time, the roles swap and a
-  fresh transition is armed into the newly-inactive slot.
+Rather than a symmetric "current/next" pair that can sit on either
+physical slot, slot 1 and slot 6 have fixed roles: **slot 1 always holds
+the earlier time-of-day boundary, slot 6 always holds the later one.**
+This is recomputed fresh on every tick:
+
+- Whichever of (what's active right now, what's coming up next) has the
+  earlier time-of-day goes on slot 1.
+- Whichever has the later time-of-day — including the boundary that
+  wraps past midnight — goes on slot 6.
+- Which one is actually "in force" flips between slot 1 and slot 6 as the
+  day progresses, but their relative time ordering never does, so the
+  chronological-ordering rule above is never violated.
 
 This lets you define up to **10 virtual charge/discharge windows** in HA
 — more granular than the inverter's native 6 slots — without fighting
@@ -47,7 +56,7 @@ the single-breakpoint-per-slot hardware limitation.
 
 A live price decision from the Tariff Manager (`is_charging_active` /
 `is_discharging_active`) always takes priority over the virtual schedule
-and is applied **instantly** by patching whichever physical slot is
+and is applied **instantly** by patching whichever of slot 1 / slot 6 is
 currently active — it doesn't need a breakpoint of its own, so there's no
 delay waiting for a slot boundary.
 
@@ -55,7 +64,8 @@ Priority order, highest first:
 
 1. **Tariff Manager price override** (if enabled and currently active)
 2. **Virtual slot** with the highest `priority` whose time window covers
-   now (ties broken by shorter duration, then lowest slot ID)
+   now (ties broken by shorter duration, then lowest slot ID) — a higher
+   `priority` number always wins, e.g. `priority: 2` beats `priority: 1`
 3. **Idle** — nothing scheduled; normal charge/discharge currents are
    restored if configured
 
@@ -63,7 +73,7 @@ Priority order, highest first:
 
 1. Turn on the **Virtual Slot Scheduler** switch entity — like the
    Tariff Manager, it starts **OFF** and must be enabled manually. On
-   first enable it disables physical slots 3-6.
+   first enable it disables physical slots 2-5.
 2. Define virtual slots with the `sunsynk.set_virtual_slot` service.
 3. Watch the **Virtual Slot Scheduler** diagnostic sensor to see what's
    active and why.
@@ -84,8 +94,12 @@ same `slot_id` replaces that slot's definition.
 | `current` | no | Amps — written to `chargeCurrent` (mode `charge`) or `dischargeCurrent` (mode `discharge`) while this slot is active and no price override is running |
 | `target_soc` | no | %  — stop-charging SOC (mode `charge`) or stop-discharging/minimum SOC (mode `discharge`); written to the owned physical slot's capacity field |
 | `sell_power` | no | Watts — max export power while discharging, default 0 |
-| `priority` | no | Higher wins on overlapping windows, default 0 |
+| `priority` | no | Higher number wins when two virtual slots' time windows overlap — e.g. `priority: 2` beats `priority: 1`. Default 0. |
 | `enabled` | no | Default `true` — set `false` to keep a definition without scheduling it |
+
+You don't need to think about which physical slot (1 or 6) anything ends
+up on — the scheduler works that out itself based on time-of-day, and
+gets it right even if your windows wrap past midnight.
 
 Example — cheap overnight charge to 90%, discharge to sell 16:00-19:00:
 
@@ -128,32 +142,34 @@ Removes a previously defined slot.
 ### Virtual Slot Scheduler `switch`
 
 - Starts **OFF**
-- Turning **ON** disables physical slots 3-6 and immediately arms slots 1
-  & 2 from the current virtual schedule
+- Turning **ON** disables physical slots 2-5 and immediately computes
+  slots 1 & 6 from the current virtual schedule
 - Turning **OFF** disables both owned physical slots (`time1on` /
-  `time2on`); virtual slot definitions themselves are kept
+  `time6on`); virtual slot definitions themselves are kept
 
 ### Virtual Slot Scheduler `sensor` (diagnostic)
 
 - **State:** `disabled` / `none` (idle) / `price_override` /
   `virtual_slot:<id>`
 - **Attributes:**
-  - `current_physical_slot` — which physical slot (1 or 2) is presently
-    "current"
-  - `next_boundary` — ISO timestamp of the next armed transition
+  - `current_physical_slot` — which physical slot (1 or 6) is presently
+    active
+  - `next_boundary` — ISO timestamp of the next transition
   - `virtual_slots` — full list of defined slots
 
 ## Known limitations / open questions
 
-- Virtual-slot charging/discharging was confirmed on real hardware before
-  release, but coverage is limited to what's been tested so far — the
-  slot-chaining assumptions (start-time-only, ordering by
-  next-start-across-all-six-slots) come from community knowledge of
-  Deye/Sunsynk ToU behaviour. If your inverter behaves differently,
-  please report it.
+- **Fixed in 1.7.1:** 1.7.0 owned physical slots 1 and 2, and could
+  assign a later time-of-day to slot 1 than slot 2 — which violates
+  Sunsynk's chronological-ordering rule and made the inverter silently
+  ignore the out-of-order slot. Reported against a real Sunsynk Acure
+  inverter in [discussion #10](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/10).
+  Ownership moved to slots 1 & 6 (the only pair the firmware allows to
+  wrap past midnight), with the ordering invariant now enforced on every
+  tick. If you're still on 1.7.0, update.
 - No overlap validation at `set_virtual_slot` time — two same-priority
   slots covering the same window resolve deterministically (shorter
   duration, then lowest slot ID) but silently; there's no warning.
 - If Home Assistant restarts while the scheduler is enabled, it
-  re-bootstraps from scratch on next enable rather than resuming
-  mid-window — harmless, but causes one extra write cycle.
+  recomputes from scratch on the next tick rather than resuming
+  mid-window — harmless, but may cause one extra write cycle.
