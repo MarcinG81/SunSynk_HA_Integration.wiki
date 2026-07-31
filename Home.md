@@ -14,7 +14,7 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 | [Configuration](Configuration) | Initial setup — API server, credentials, serials |
 | [Solar Forecast](Solar-Forecast) | Predicted PV yield, irradiance and weather sensors |
 | [Tariff Manager](Tariff-Manager) | Automatic battery charging & discharging based on electricity price |
-| [Virtual Slot Scheduler](Virtual-Slot-Scheduler) | Up to 10 HA-side charge/discharge windows resolved onto physical time slots 1 & 2 |
+| [Virtual Slot Scheduler](Virtual-Slot-Scheduler) | Up to 10 HA-side charge/discharge windows resolved onto physical time slots 1 & 6 |
 | [Entities Reference](Entities-Reference) | Full list of sensors, numbers and switches |
 | [Dashboard](Dashboard) | Auto-generated Lovelace dashboard — how it works and how to customise |
 | [Automations](Automations) | Ready-to-use automation examples |
@@ -29,7 +29,7 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 - **Entities per inverter:** ~60 sensors, ~30 numbers, ~25 switches, ~6 text entities
 - **Solar Forecast:** 7 additional sensors via [Open-Meteo](https://open-meteo.com) (free, no API key), including a self-calibrating monthly performance ratio learned from actual PV output
 - **Tariff Manager:** automatic charging/discharging based on any HA price sensor; all thresholds adjustable as Number entities
-- **Virtual Slot Scheduler:** up to 10 HA-side charge/discharge windows resolved onto physical time slots 1 & 2, with live Tariff Manager price overrides taking priority
+- **Virtual Slot Scheduler:** up to 10 HA-side charge/discharge windows resolved onto physical time slots 1 & 6, with live Tariff Manager price overrides taking priority
 - **HA Diagnostics:** download a full diagnostic snapshot from the integration page
 - **HA Repairs:** integration raises issues automatically on auth failure or inverter going offline
 - **HA Services:** `force_charge`, `force_discharge`, `set_work_mode`, `set_virtual_slot`, `clear_virtual_slot` for use in automations

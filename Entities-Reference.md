@@ -316,6 +316,28 @@ See [Tariff Manager](Tariff-Manager) for full documentation.
 
 ---
 
+## Virtual Slot Scheduler entities
+
+Always created (works standalone without a price sensor configured). Entities are attached to the first inverter's device.
+
+### Switch
+
+| Entity ID | Friendly Name | Notes |
+|---|---|---|
+| `switch.{prefix}_virtual_slot_scheduler` | Virtual Slot Scheduler | Starts OFF — must be enabled manually. Turning it on takes ownership of physical time slots 1 & 6 |
+
+### Sensor (diagnostic)
+
+| Entity ID | Friendly Name | States | Notes |
+|---|---|---|---|
+| `sensor.{prefix}_virtual_slot_scheduler` | Virtual Slot Scheduler | `disabled` · `none` · `price_override` · `virtual_slot:<id>` | Attributes: `current_physical_slot` (1 or 6), `next_boundary` (ISO timestamp), `virtual_slots` (full list of defined slots) |
+
+Virtual slots themselves are not exposed as Number/Text entities — there can be up to 10 of them, so they're managed through the `sunsynk.set_virtual_slot` / `sunsynk.clear_virtual_slot` services instead (both render full forms in Developer Tools → Actions).
+
+See [Virtual Slot Scheduler](Virtual-Slot-Scheduler) for full documentation.
+
+---
+
 ## State classes and long-term statistics
 
 Entities with `state_class: total_increasing` (energy counters) are automatically included in HA's **Long-Term Statistics** and visible in the **Energy Dashboard**. You can use them in:

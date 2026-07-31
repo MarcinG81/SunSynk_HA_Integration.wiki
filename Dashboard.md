@@ -74,6 +74,13 @@ When a price sensor is configured, it contains:
 - **Peak-rate Discharging** — threshold, discharge current, normal current, minimum SOC (Number entities, editable inline)
 - **Tariff Mode & Battery SOC** — 24-hour history graph
 
+### Virtual Slots
+
+*Since v1.7.0.* Only shown once the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) is configured. Contains:
+- **Virtual Slot Scheduler** — enable switch, current active source (`price_override` / `virtual_slot:<id>` / `none`), which physical slot (1 or 6) is presently active, and when the next transition happens
+- **Configured Virtual Slots** — a live table (rendered from the diagnostic sensor's `virtual_slots` attribute) of every slot you've defined: start/end, mode, current, target SOC, priority, enabled
+- **Add / remove a slot** — deep links straight into Developer Tools → Actions for `sunsynk.set_virtual_slot` / `sunsynk.clear_virtual_slot`, which already render full forms thanks to the selectors defined in `services.yaml` — no custom card needed
+
 ### Diagnostics
 
 Detailed read-only data for troubleshooting:

@@ -210,7 +210,7 @@ Setting the normal charge current to `0 A` is not currently supported by the Tar
 
 Until native time-slot switching is added to the Tariff Manager, tariff-only grid charging requires a Home Assistant automation that turns `switch.{prefix}_setting_time1on` on when the price is cheap and off when the cheap period ends. Configure the corresponding Sunsynk time slot, SOC target and days of the week as required.
 
-> **Since 1.7.0:** the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) gives the Tariff Manager native ownership of time slots 1 & 2, so tariff-only grid charging no longer requires the automation workaround below. It's a separate switch you enable explicitly — see that page for setup.
+> **Since 1.7.0 (slot ownership corrected to 1 & 6 in 1.7.1):** the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) gives the Tariff Manager native ownership of time slots 1 & 6, so tariff-only grid charging no longer requires the automation workaround below. It's a separate switch you enable explicitly — see that page for setup.
 
 ---
 
