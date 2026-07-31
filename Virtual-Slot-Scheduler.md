@@ -1,12 +1,12 @@
 # Virtual Slot Scheduler
 
-> **Status: experimental, not yet released.** This feature lives on the
-> [`feature/tariff-virtual-slots`](https://github.com/MarcinG81/SunSynk_HA_Integration/tree/feature/tariff-virtual-slots)
-> branch, not in any published version (current release: 1.6.18). It has
-> unit/integration test coverage against a mocked inverter, but has **not
-> yet been verified against real Sunsynk/Deye hardware**. Do not install
-> this branch on a production system without expecting to double-check
-> its behaviour yourself. Follow-up on [discussion #10](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/10) and [issue #11](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/11).
+> **Status: released in 1.7.0.** Ships disabled by default (same pattern
+> as the Tariff Manager switch) — turning it on takes ownership of
+> physical time slots 1 & 2, so read this whole page before enabling it.
+> Virtual slot charging/discharging was confirmed working against real
+> hardware during testing on the `feature/tariff-virtual-slots` branch;
+> if you hit anything that doesn't match this page, please open an
+> issue. Follow-up on [discussion #10](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/10) and [issue #11](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/11).
 
 ## The problem this solves
 
@@ -145,10 +145,12 @@ Removes a previously defined slot.
 
 ## Known limitations / open questions
 
-- Not yet verified against real hardware — the slot-chaining assumptions
-  (start-time-only, ordering by next-start-across-all-six-slots) come
-  from community knowledge of Deye/Sunsynk ToU behaviour, not from
-  testing against a live unit.
+- Virtual-slot charging/discharging was confirmed on real hardware before
+  release, but coverage is limited to what's been tested so far — the
+  slot-chaining assumptions (start-time-only, ordering by
+  next-start-across-all-six-slots) come from community knowledge of
+  Deye/Sunsynk ToU behaviour. If your inverter behaves differently,
+  please report it.
 - No overlap validation at `set_virtual_slot` time — two same-priority
   slots covering the same window resolve deterministically (shorter
   duration, then lowest slot ID) but silently; there's no warning.
