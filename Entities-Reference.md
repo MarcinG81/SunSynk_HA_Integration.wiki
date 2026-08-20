@@ -184,6 +184,7 @@ Changes are written to the inverter via the Sunsynk API. After writing, the inte
 | `number.{prefix}_setting_battery_max_current_discharge` | Battery Max Discharge Current | A | Hard maximum |
 | `number.{prefix}_setting_charge_current` | Charge Current | A | Active setpoint |
 | `number.{prefix}_setting_discharge_current` | Discharge Current | A | Active setpoint |
+| `number.{prefix}_setting_grid_charge_current` | Grid Charge Current | A | Maps to `sdBatteryCurrent` — the Sunsynk portal's "Grid Amps" setting, i.e. the current limit specifically for charging from the grid (distinct from `chargeCurrent`/Battery Max Charge Current). Mapping inferred from a diagnostics dump, not yet confirmed against a live portal — see [issue #15](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/15) |
 
 ### System Mode
 
