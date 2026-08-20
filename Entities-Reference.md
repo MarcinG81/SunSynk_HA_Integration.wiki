@@ -171,7 +171,7 @@ Changes are written to the inverter via the Sunsynk API. After writing, the inte
 | `number.{prefix}_setting_zero_export_power` | Zero Export Power | W | 0–inverter max |
 | `number.{prefix}_setting_solar_max_sell_power` | Solar Max Sell Power | W | 0–inverter max |
 | `number.{prefix}_setting_pv_max_limit` | PV Max Limit | % | 0–100 |
-| `number.{prefix}_setting_sell_time_1_power` … `_6_power` | Sell Time 1–6 Power | W | Per time slot |
+| `number.{prefix}_setting_sell_time_1_power` … `_6_power` | Slot 1–6 Power | W | Per time slot |
 
 ### Battery
 
@@ -189,9 +189,11 @@ Changes are written to the inverter via the Sunsynk API. After writing, the inte
 
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
-| `number.{prefix}_setting_sys_work_mode` | System Work Mode | 0=Selling first, 1=Zero export, 2=Limit export, 3=Self use, 4=Time of use |
+| `number.{prefix}_setting_sys_work_mode` | System Work Mode | ⚠️ Unverified — this page and the `set_work_mode` service description disagree on what 2/3/4 mean (see below). Please confirm against your portal and report back in [#14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14). |
 | `number.{prefix}_setting_batt_mode` | Battery Mode | 0=Lithium, 1=Lead-acid, 2=User |
 | `number.{prefix}_setting_energy_mode` | Energy Mode | 0=Battery priority, 1=Load priority |
+
+> **Known documentation conflict:** this table lists `sysWorkMode` as 0=Selling first, 1=Zero export, 2=Limit export, 3=Self use, 4=Time of use — but the `sunsynk.set_work_mode` service description says 0=Sell First, 1=Zero Export, 2=Time-of-Use, 3=Self-Use, 4=Peak-Shaving. Indices 2-4 disagree between the two. Neither has been verified against real hardware; whichever is wrong needs fixing. If you can confirm one against your own inverter's portal, please say so in [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14).
 
 ### Time Slots (1–6)
 
@@ -199,8 +201,8 @@ Each of the 6 time slots has:
 
 | Entity ID | Friendly Name | Unit |
 |---|---|---|
-| `number.{prefix}_setting_cap{N}` | Time Slot N Capacity | % |
-| `number.{prefix}_setting_sell_time{N}_pac` | Sell Time N Power | W |
+| `number.{prefix}_setting_cap{N}` | Time Slot N Limit | % |
+| `number.{prefix}_setting_sell_time{N}_pac` | Slot N Power | W |
 
 ### Generator
 
@@ -228,7 +230,8 @@ Each of the 6 time slots has:
 
 | Entity ID | Friendly Name |
 |---|---|
-| `switch.{prefix}_setting_time{N}on` | Time Slot N On |
+| `switch.{prefix}_setting_time{N}on` | Grid Charge Slot N |
+| `switch.{prefix}_setting_sell_time{N}_en` | Sell Time N Enabled |
 
 ### Active Days
 
@@ -248,7 +251,7 @@ Each of the 6 time slots has:
 |---|---|
 | `switch.{prefix}_setting_gen_charge_on` | Generator Charge On |
 | `switch.{prefix}_setting_sd_charge_on` | SD Charge On |
-| `switch.{prefix}_setting_gen_time{N}on` | Generator Time Slot N On |
+| `switch.{prefix}_setting_gen_time{N}on` | Generator Charge Slot N |
 
 ---
 

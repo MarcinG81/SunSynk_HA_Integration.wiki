@@ -60,7 +60,7 @@ Standard HA built-in chart cards:
 All writable entities grouped logically:
 - **System Mode** — work mode, energy mode, sell/export limits, zero export
 - **Battery Settings** — shutdown/restart/low capacity, charge/discharge current limits
-- **Time Slots** — 6 slots with start time, capacity target, sell power limit and enable switch
+- **Time Slots** — 6 slots with start time, SOC limit, slot power, grid charge enable switch and sell-time enable switch
 - **Active Days** — enable/disable sell schedule per day of week
 - **Generator** — start/on/off thresholds, charge enable, time slot enables
 
