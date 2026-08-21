@@ -53,6 +53,7 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_battery_charge_total` | Battery Charge Total | kWh | Lifetime |
 | `sensor.{prefix}_battery_discharge_total` | Battery Discharge Total | kWh | Lifetime |
 | `sensor.{prefix}_battery_capacity` | Battery Capacity | Ah | |
+| `sensor.{prefix}_battery_soh` | Battery SOH | % | ⚠️ **Unverified.** Computed as `correctCap / capacity * 100` (BMS-corrected capacity vs rated capacity). A different formula based on lifetime charge/discharge totals was tried first and rejected — it gave 139% on real data, since those counters can drift out of sync (e.g. independent resets). This one hasn't been confirmed against an actual degraded battery either; the only real data point available had `correctCap == capacity` (trivial 100%). Report back in [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14) if yours shows something implausible |
 | `sensor.{prefix}_battery_charge_voltage` | Battery Charge Voltage | V | |
 | `sensor.{prefix}_battery_discharge_voltage` | Battery Discharge Voltage | V | |
 | `sensor.{prefix}_battery_charge_current_limit` | Battery Charge Current Limit | A | |
