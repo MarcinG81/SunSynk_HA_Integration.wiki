@@ -113,6 +113,7 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_inverter_phase_1_voltage` | Inverter Phase 1 Voltage | V | Dynamic — 3-phase only |
 | `sensor.{prefix}_inverter_phase_1_current` | Inverter Phase 1 Current | A | Dynamic |
 | `sensor.{prefix}_inverter_phase_1_power` | Inverter Phase 1 Power | W | Dynamic |
+| `sensor.{prefix}_internal_power` | Internal Power | W | Computed: `pv + grid + battery - load`. Approximates inverter conversion loss — not reported directly by the API. Diagnostic entity |
 
 ### Inverter Info (Diagnostic)
 
@@ -339,6 +340,26 @@ Always created (works standalone without a price sensor configured). Entities ar
 Virtual slots themselves are not exposed as Number/Text entities — there can be up to 10 of them, so they're managed through the `sunsynk.set_virtual_slot` / `sunsynk.clear_virtual_slot` services instead (both render full forms in Developer Tools → Actions).
 
 See [Virtual Slot Scheduler](Virtual-Slot-Scheduler) for full documentation.
+
+---
+
+## Plant pricing entities
+
+> ⚠️ **Unverified against a live account with real pricing configured** — added from a diagnostics dump that didn't have pricing set up, and from cross-referencing a sibling project's SDK. If your entity comes back `unavailable` or the value looks wrong, please report it in [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14).
+
+Unlike every other entity in this integration, these read from and write to a **plant-level** API endpoint (`/api/v1/plant/{plantId}`), not the inverter-level `common/setting` endpoint. The plant ID is read from the inverter info response (the same place the diagnostic **Plant Name** sensor gets its value) — if it can't be found, both entities below report unavailable.
+
+### Sensor
+
+| Entity ID | Friendly Name | Unit | Notes |
+|---|---|---|---|
+| `sensor.{prefix}_current_energy_price` | Current Energy Price | `{currency}/kWh` | Currently-active pricing slot from the plant's tariff config. Attributes: `plant_id`, `type` (`constant`/`time_of_use`/`live_price`), `start_range`, `end_range`. Reports nothing for Live Price (type 3) plants — there's no single number to show |
+
+### Number
+
+| Entity ID | Friendly Name | Range | Notes |
+|---|---|---|---|
+| `number.{prefix}_plant_manual_energy_price` | Manual Energy Price | 0–10, step 0.0001 | ⚠️ Writing this **replaces the plant's entire pricing configuration** on the Sunsynk portal with a single Constant Price entry covering the whole day. Any existing Time-of-Use or Live Price setup for that plant is overwritten. Currency and investment figures are read fresh and passed through unchanged. Only shows a value when the plant is already in Constant Price mode — otherwise reads as unknown until you set it |
 
 ---
 
