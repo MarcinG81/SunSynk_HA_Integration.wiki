@@ -192,11 +192,11 @@ Changes are written to the inverter via the Sunsynk API. After writing, the inte
 
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
-| `number.{prefix}_setting_sys_work_mode` | System Work Mode | ⚠️ Unverified — this page and the `set_work_mode` service description disagree on what 2/3/4 mean (see below). Please confirm against your portal and report back in [#14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14). |
+| `number.{prefix}_setting_sys_work_mode` | System Work Mode | 0=Selling First, 1=Zero Export (Limit to Load), **2=Limited to Home (confirmed on real hardware)**, 3=Self Use, 4=Time of Use. 3-4 still unconfirmed — see below |
 | `number.{prefix}_setting_batt_mode` | Battery Mode | 0=Lithium, 1=Lead-acid, 2=User |
 | `number.{prefix}_setting_energy_mode` | Energy Mode | 0=Battery priority, 1=Load priority |
 
-> **Known documentation conflict:** this table lists `sysWorkMode` as 0=Selling first, 1=Zero export, 2=Limit export, 3=Self use, 4=Time of use — but the `sunsynk.set_work_mode` service description says 0=Sell First, 1=Zero Export, 2=Time-of-Use, 3=Self-Use, 4=Peak-Shaving. Indices 2-4 disagree between the two. Neither has been verified against real hardware; whichever is wrong needs fixing. If you can confirm one against your own inverter's portal, please say so in [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14).
+> **Resolved (partially):** this table used to disagree with the `sunsynk.set_work_mode` service description on what `sysWorkMode` values 2-4 mean. Confirmed on real hardware: `sysWorkMode = 2` corresponds to **Limited to Home** on the Sunsynk portal, matching this table (`2=Limit export`) rather than the service description's old claim of `2=Time-of-Use` — the service description has been corrected to match. Values 0 and 1 line up with the two other modes named in [Sunsynk's own System Mode Settings article](https://support.sunsynk.com/support/solutions/articles/103000400781-classic-acure-elite-system-mode-settings) (Selling First, Zero Export + Limit to Load) in the same order, which is reassuring, but 3 (Self Use) and 4 (Time of Use) are still unconfirmed against real hardware. If your portal shows one of those, please report it in [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14).
 
 ### Time Slots (1–6)
 
