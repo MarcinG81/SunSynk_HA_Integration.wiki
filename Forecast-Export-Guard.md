@@ -53,6 +53,32 @@ that day's decision is skipped — the guard doesn't try to catch up mid-day, it
 (e.g. right after installing it) evaluates immediately rather than
 waiting, so you're not left in an unknown state until the next sunrise.
 
+## Interaction with Virtual Slot Scheduler and Tariff Manager
+
+No register conflict — this guard only ever writes `solarSell`; the
+[Virtual Slot Scheduler](Virtual-Slot-Scheduler) writes `time{n}on`,
+`cap{n}`, `sellTime{n}Pac`, `sellTime{n}` and (via the Tariff Manager)
+`chargeCurrent`/`dischargeCurrent`. Nothing here overwrites anything
+there.
+
+There is a functional relationship, though. Per Sunsynk's own
+documentation, `solarSell` ("solar export") is a **prerequisite** for the
+sell feature to do anything at all — a slot configured to discharge/sell
+still needs `solarSell` enabled for that to actually reach the grid. So:
+
+- Guard = **holding back** (`solarSell` off) → suppresses selling even if
+  a Virtual Slot Scheduler slot is actively configured to discharge and
+  sell at that moment. The guard effectively has veto power over selling.
+- Guard = **selling** (`solarSell` on) → doesn't force anything by
+  itself. If the currently active slot is a charge or idle slot rather
+  than a discharge slot, there's nothing to sell regardless.
+- **Charging is untouched either way** — `solarSell` only gates export,
+  not the Virtual Slot Scheduler's charge-mode permission windows.
+
+This combination (guard holding back while a discharge slot is active)
+hasn't been tested on real hardware — if you run both features together,
+it's worth confirming.
+
 ## Setup
 
 Requires [Solar Forecast](Solar-Forecast) to be configured (needs
@@ -97,7 +123,6 @@ never silently blocks your export.
 - Only manages the single `solarSell` master toggle, not more granular
   per-slot sell permissions (`sellTime{n}En`) — those stay under your own
   manual control.
-- If you also use the Tariff Manager's expensive-rate discharging (which
-  sells to the grid via `dischargeCurrent`, not `solarSell`), this guard
-  doesn't currently account for that — it only reasons about ordinary
-  solar surplus export.
+- See ["Interaction with Virtual Slot Scheduler and Tariff Manager"](#interaction-with-virtual-slot-scheduler-and-tariff-manager)
+  above — the guard can veto a Virtual Slot Scheduler discharge slot's
+  selling, but that specific combination is untested on real hardware.
