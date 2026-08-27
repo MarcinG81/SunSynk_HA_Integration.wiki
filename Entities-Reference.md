@@ -364,6 +364,33 @@ Unlike every other entity in this integration, these read from and write to a **
 
 ---
 
+## Forecast Export Guard entities
+
+> **Test branch, not released yet.** Only created when [Solar Forecast](Solar-Forecast) is configured — needs tomorrow's kWh estimate to do anything.
+
+### Switch
+
+| Entity ID | Friendly Name | Notes |
+|---|---|---|
+| `switch.{prefix}_forecast_export_guard` | Forecast Export Guard | Starts OFF. Turning on evaluates immediately |
+
+### Number entities (Config)
+
+| Entity ID | Friendly Name | Range | Notes |
+|---|---|---|---|
+| `number.{prefix}_forecast_guard_margin` | Forecast Guard Margin | 50–200%, default 100 | Sell threshold = energy needed to refill the battery × margin/100 |
+| `number.{prefix}_forecast_guard_sunrise_offset` | Forecast Guard Sunrise Offset | 0–240 minutes, default 60 | How long before sunrise to evaluate |
+
+### Sensor (diagnostic)
+
+| Entity ID | States | Notes |
+|---|---|---|
+| `sensor.{prefix}_forecast_export_guard` | `disabled` / `no_forecast` / `selling` / `holding_back` | Attributes: `forecast_tomorrow_kwh`, `battery_capacity_kwh`, `battery_soc`, `energy_needed_kwh`, `sell_threshold_kwh`, `margin_percent`, `sunrise_offset_minutes` |
+
+See [Forecast Export Guard](Forecast-Export-Guard) for full documentation.
+
+---
+
 ## State classes and long-term statistics
 
 Entities with `state_class: total_increasing` (energy counters) are automatically included in HA's **Long-Term Statistics** and visible in the **Energy Dashboard**. You can use them in:

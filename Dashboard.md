@@ -43,6 +43,9 @@ The main view. Uses `type: panel` for a full-width layout. Contains (top to bott
 **Tariff Manager** (only shown if Tariff Manager is configured):
 - Compact entities card with the enable switch and current mode — see the dedicated **Tariff** view below for full controls and history
 
+**Forecast Export Guard** *(test branch, unreleased)* (only shown if configured):
+- Compact entities card with the enable switch and current mode — see the **Settings** view for the full card with thresholds
+
 **Today's Energy** — six-entity glance card:
 - PV generated, load consumed, battery charged, battery discharged, grid import, grid export
 
@@ -63,6 +66,7 @@ All writable entities grouped logically:
 - **Time Slots** — 6 slots with start time, SOC limit, slot power, grid charge enable switch and sell-time enable switch
 - **Active Days** — enable/disable sell schedule per day of week
 - **Generator** — start/on/off thresholds, charge enable, time slot enables
+- **Forecast Export Guard** *(test branch, unreleased)* — enable switch, mode, forecast/threshold attributes, margin and sunrise-offset numbers. Only shown when configured — see [Forecast Export Guard](Forecast-Export-Guard)
 
 ### Tariff
 
