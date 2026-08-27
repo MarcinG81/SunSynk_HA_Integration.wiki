@@ -1,11 +1,19 @@
 # Virtual Slot Scheduler
 
-> **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1.**
-> Ships disabled by default (same pattern as the Tariff Manager switch) —
-> turning it on takes ownership of physical time slots 1 & 6, so read this
-> whole page before enabling it. If you installed 1.7.0 and a virtual slot
-> with a start time later than another slot's didn't seem to do anything,
-> that's the bug fixed in 1.7.1 — see "Known limitations" below.
+> **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1, a
+> write-reliability bug fixed in 1.8.2.** Ships disabled by default (same
+> pattern as the Tariff Manager switch) — turning it on takes ownership of
+> physical time slots 1 & 6, so read this whole page before enabling it.
+> If you installed 1.7.0 and a virtual slot with a start time later than
+> another slot's didn't seem to do anything, that's the bug fixed in
+> 1.7.1. **If you're on any version before 1.8.2**, a slot could also end
+> up left disabled even when the code correctly turned it on — Home
+> Assistant debounces the settings-refresh call this integration used to
+> rely on, so writing a slot's `on`/`cap`/sell-power/start fields as four
+> back-to-back calls (which every slot update does) could have later
+> fields in that burst silently revert `time{n}on` back to off. If your
+> slots have seemed unreliable, update to 1.8.2 or later and see if it
+> holds. See "Known limitations" below for both.
 > Follow-up on [discussion #10](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/10) and [issue #11](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/11).
 
 ## The problem this solves
@@ -167,6 +175,18 @@ Removes a previously defined slot.
   Ownership moved to slots 1 & 6 (the only pair the firmware allows to
   wrap past midnight), with the ordering invariant now enforced on every
   tick. If you're still on 1.7.0, update.
+- **Fixed in 1.8.2:** every slot update writes `on`, `cap`, sell-power and
+  `start` as four separate sequential calls. Home Assistant debounces the
+  post-write refresh (10-second cooldown) — only the first call in a fast
+  burst actually got a confirmed cache refresh, so every call after it
+  built its "preserve the other fields" payload from data that predated
+  the writes in between. In practice this meant `time{n}on` (written
+  first) could get silently reverted back to off by the writes that
+  followed it in the same burst — only the *last* field written in a
+  burst reliably stuck. Reproduced with a regression test; fixed by
+  updating the coordinator's own cache immediately after each write
+  instead of relying on the debounced refresh. If your slots have seemed
+  unreliable, update to 1.8.2 or later.
 - No overlap validation at `set_virtual_slot` time — two same-priority
   slots covering the same window resolve deterministically (shorter
   duration, then lowest slot ID) but silently; there's no warning.
