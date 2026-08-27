@@ -59,7 +59,7 @@ Standard HA built-in chart cards:
 
 All writable entities grouped logically:
 - **System Mode** — work mode, energy mode, sell/export limits, zero export
-- **Battery Settings** — shutdown/restart/low capacity, charge/discharge current limits
+- **Battery Settings** — shutdown/restart/low capacity, charge/discharge current limits, Grid Charge Current
 - **Time Slots** — 6 slots with start time, SOC limit, slot power, grid charge enable switch and sell-time enable switch
 - **Active Days** — enable/disable sell schedule per day of week
 - **Generator** — start/on/off thresholds, charge enable, time slot enables
@@ -84,9 +84,10 @@ When a price sensor is configured, it contains:
 ### Diagnostics
 
 Detailed read-only data for troubleshooting:
-- Inverter info (firmware versions, serial, brand, model, status)
+- Inverter info (firmware versions, serial, brand, model, status, Internal Power)
 - Grid details (reactive power, power factor, totals)
-- Battery details (BMS data, limits, voltages)
+- Battery details (BMS data, limits, voltages, Battery SOH)
+- Plant Pricing (Current Energy Price, Manual Energy Price — see [Entities Reference](Entities-Reference#plant-pricing-entities))
 - All-time totals
 
 ---
