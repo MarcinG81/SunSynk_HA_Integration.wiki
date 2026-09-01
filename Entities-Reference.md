@@ -102,6 +102,23 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_load_phase_1_current` | Load Phase 1 Current | A | Dynamic |
 | `sensor.{prefix}_load_phase_1_power` | Load Phase 1 Power | W | Dynamic |
 
+### Generator
+
+*Test branch, not released yet.*
+
+| Entity ID | Friendly Name | Unit | Notes |
+|---|---|---|---|
+| `sensor.{prefix}_generator_power` | Generator Power | W | Dynamic — only created if the inverter reports a generator wired into its generator port |
+| `sensor.{prefix}_micro_inverter_power` | Micro Inverter Power | W | Dynamic — only created if the inverter reports a micro-inverter wired into its generator port |
+
+Both come from the `/flow` endpoint (same data behind the flow diagram in
+the Sunsynk Connect app), gated on that endpoint's `existsGen`/`existsMin`
+flags respectively. If you've wired a micro-inverter (e.g. SolarEdge) into
+the generator port to keep it working in Island mode ([#17](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/17)),
+Sunsynk may classify it under either flag depending on your setup — both
+sensors are exposed independently so whichever one applies will show up,
+rather than guessing which one to expose.
+
 ### Inverter Output
 
 | Entity ID | Friendly Name | Unit | Notes |

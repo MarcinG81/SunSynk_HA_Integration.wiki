@@ -70,13 +70,15 @@ All writable entities grouped logically:
 
 ### Tariff
 
-*Since v1.6.6.* Dedicated view for the [Tariff Manager](Tariff-Manager). Always present in the sidebar — if no **Electricity Price Sensor** is configured yet, it shows a markdown card linking directly to the integration's settings instead of empty cards.
+*Since v1.6.6.* Dedicated view for the [Tariff Manager](Tariff-Manager). Always present in the sidebar — if no **Import/Buy Price Sensor** is configured yet, it shows a markdown card linking directly to the integration's settings instead of empty cards.
 
 When a price sensor is configured, it contains:
 - **Tariff Manager** — enable switch, current mode, price quality
 - **Cheap-rate Charging** — threshold, charge current, normal current, target SOC (Number entities, editable inline)
 - **Peak-rate Discharging** — threshold, discharge current, normal current, minimum SOC (Number entities, editable inline)
 - **Tariff Mode & Battery SOC** — 24-hour history graph
+
+The Price Quality entity's icon/state reflects both sensors when an [Export/Sell Price Sensor](Tariff-Manager#import-vs-export-price) *(test branch, not released yet)* is also configured — see its attributes for the per-sensor breakdown.
 
 ### Virtual Slots
 
@@ -91,6 +93,7 @@ Detailed read-only data for troubleshooting:
 - Inverter info (firmware versions, serial, brand, model, status, Internal Power)
 - Grid details (reactive power, power factor, totals)
 - Battery details (BMS data, limits, voltages, Battery SOH)
+- Generator *(test branch, not released yet)* — Generator Power / Micro Inverter Power, only shown if the inverter reports either wired up (see [Entities Reference](Entities-Reference#generator))
 - Plant Pricing (Current Energy Price, Manual Energy Price — see [Entities Reference](Entities-Reference#plant-pricing-entities))
 - All-time totals
 

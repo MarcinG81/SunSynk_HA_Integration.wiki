@@ -1,7 +1,8 @@
 # Virtual Slot Scheduler
 
 > **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1, a
-> write-reliability bug fixed in 1.8.2.** Ships disabled by default (same
+> write-reliability bug fixed in 1.8.2. Write verification (below) is on a
+> test branch, not released yet.** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -164,6 +165,25 @@ Removes a previously defined slot.
     active
   - `next_boundary` — ISO timestamp of the next transition
   - `virtual_slots` — full list of defined slots
+
+## Write verification (fail-safe) *(test branch, not released yet)*
+
+Every setting write is followed by a fresh, uncached read of that setting
+straight from the Sunsynk API. If the value read back doesn't match what
+was sent, a Home Assistant [Repair](https://www.home-assistant.io/integrations/repairs/)
+is raised under Settings → System → Repairs, naming the inverter and the
+setting that didn't take (e.g. the inverter or dongle silently rejected
+it — out of range, briefly offline, or otherwise). The repair clears
+itself automatically the next time that setting is written and confirmed.
+
+The comparison tolerates the API's own quirks (booleans echoed as
+`"true"`/`"false"` strings against the `1`/`0` we send, numbers with
+inconsistent formatting) so this doesn't false-positive on a normal
+successful write — only a genuine mismatch raises a repair.
+
+If the confirming read itself fails (e.g. a transient network error),
+the write is still treated as successful — verification is a fail-safe
+on top of the write, not a requirement for it.
 
 ## Known limitations / open questions
 

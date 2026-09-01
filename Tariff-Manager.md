@@ -26,6 +26,23 @@ Two independent modes can be enabled separately or together:
 
 Both modes can be active simultaneously on the same inverter.
 
+### Import vs export price
+
+*Test branch, not released yet.*
+
+By default both modes read the same **Import/Buy Price Sensor**. If you
+also set an **Export/Sell Price Sensor**, charging decisions keep using
+the import price while discharging decisions switch to the export price
+instead — for tariffs like Octopus Intelligent Go (import) + Outgoing
+(export) where the two rates aren't linked. Leave the export field blank
+to keep the original single-price behaviour; nothing changes for
+single-price setups. ([#16](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/16))
+
+Price data quality (availability/staleness) is tracked separately per
+entity: a problem with the import sensor pauses charging only, a problem
+with the export sensor pauses discharging only — the healthy side keeps
+running.
+
 ---
 
 ## Supported price sensors
@@ -62,8 +79,9 @@ Any HA entity with a numeric state works:
 
 | Field | Description |
 |---|---|
-| **Electricity Price Sensor** | Pick any HA sensor or input_number. Leave blank to disable the Tariff Manager entirely. |
-| **Price data max age (minutes)** | If the sensor has not updated within this many minutes, any active mode is stopped as a safety measure. Default 90. Set to 1440 to effectively disable. |
+| **Import/Buy Price Sensor** | Pick any HA sensor or input_number. Leave blank to disable the Tariff Manager entirely. Drives cheap-rate charging. |
+| **Export/Sell Price Sensor** *(optional, test branch, not released yet)* | Drives expensive-rate discharging instead of the import price above. Leave blank to use the import price for both — see [Import vs export price](#import-vs-export-price). |
+| **Price data max age (minutes)** | If a sensor has not updated within this many minutes, that sensor's mode (charging for import, discharging for export) is stopped as a safety measure. Default 90. Set to 1440 to effectively disable. |
 
 ### Cheap-rate charging
 
@@ -127,7 +145,8 @@ Config entity IDs follow the pattern `number.{prefix}_tariff_{key}`. See [Entiti
 - **States:** `disabled` · `idle` · `charging` · `discharging`
 - Updates in real time whenever the mode changes
 - **Attributes:**
-  - `price_entity` — entity ID of the configured price sensor
+  - `price_entity` — entity ID of the configured import price sensor
+  - `export_price_entity` — entity ID of the export price sensor, only present if it differs from `price_entity`
   - `cheap_threshold` — configured cheap threshold (if set)
   - `expensive_threshold` — configured expensive threshold (if set)
   - `active_hours` — configured schedule window (if set)
@@ -145,25 +164,27 @@ Config entity IDs follow the pattern `number.{prefix}_tariff_{key}`. See [Entiti
 | `invalid` | Sensor state is not a number |
 | `stale` | Sensor has not updated within the configured max age |
 
-- Icon: `mdi:check-circle` when `ok`, `mdi:alert-circle` otherwise
+- **State** reflects the import price sensor's quality; icon and value turn to alert if *either* sensor has a problem when both are configured
+- Icon: `mdi:check-circle` when both are `ok`, `mdi:alert-circle` otherwise
 - **Attributes:**
-  - `price_entity` — entity ID being monitored
+  - `price_entity` — entity ID being monitored (import)
   - `max_age_minutes` — configured staleness threshold
-  - `last_updated` — ISO timestamp of last sensor update
-  - `current_state` — raw state value of the price sensor
+  - `last_updated` — ISO timestamp of last import sensor update
+  - `current_state` — raw state value of the import price sensor
+  - `export_price_entity`, `export_price_quality`, `export_last_updated`, `export_current_state` — same, for the export sensor, only present if it differs from `price_entity`
 
 ---
 
 ## Price quality safety check
 
-Every time the coordinator refreshes (default every 5 minutes) and on every price state change, quality is re-assessed. If quality drops from `ok` to anything else **while a mode is active**:
+Every time the coordinator refreshes (default every 5 minutes) and on every price state change, quality is re-assessed independently for the import and export sensors. If either drops from `ok` to anything else **while its side is active**:
 
-1. The active mode is stopped immediately
-2. Normal currents are restored on all inverters
+1. That side is stopped immediately (charging for import, discharging for export) — the other side, if active, is unaffected
+2. Normal current is restored on all inverters for the stopped side
 3. An HA persistent notification is fired describing the reason
-4. The Tariff Mode sensor switches back to `idle`
+4. The Tariff Mode sensor updates (`idle` if nothing else is active)
 
-This protects against a scenario where your price feed goes down while the battery is charging or discharging at a non-standard current.
+This protects against a scenario where your price feed goes down while the battery is charging or discharging at a non-standard current. With a single price sensor (the default, export unset), import and export quality are always identical, so this behaves exactly as before.
 
 ---
 
