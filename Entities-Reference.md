@@ -53,7 +53,7 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_battery_charge_total` | Battery Charge Total | kWh | Lifetime |
 | `sensor.{prefix}_battery_discharge_total` | Battery Discharge Total | kWh | Lifetime |
 | `sensor.{prefix}_battery_capacity` | Battery Capacity | Ah | |
-| `sensor.{prefix}_battery_soh` | Battery SOH | % | ⚠️ **Unverified.** Computed as `correctCap / capacity * 100` (BMS-corrected capacity vs rated capacity). A different formula based on lifetime charge/discharge totals was tried first and rejected — it gave 139% on real data, since those counters can drift out of sync (e.g. independent resets). This one hasn't been confirmed against an actual degraded battery either; the only real data point available had `correctCap == capacity` (trivial 100%). Report back in [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14) if yours shows something implausible |
+| `sensor.{prefix}_battery_soh` | Battery SOH | % | ⚠️ **Best-effort estimate**, not a true capacity-based SOH. Computed as `100 - (etotalChg - etotalDischg) / etotalDischg * 100`, clamped to 0–100%. History: this exact formula shipped first, was dropped after a real dump gave 139% (unclamped) since those counters can drift for reasons unrelated to battery health; replaced with `correctCap / capacity` — which then read a flat 100% on two real accounts, including one with genuine measurable wear, so it never actually showed degradation. Reverted to this formula per [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14), where it correctly read 95% on that same aged battery. Output is capped to 0–100% so a diverged-counter account shows a plausible number rather than a meaningless one |
 | `sensor.{prefix}_battery_charge_voltage` | Battery Charge Voltage | V | |
 | `sensor.{prefix}_battery_discharge_voltage` | Battery Discharge Voltage | V | |
 | `sensor.{prefix}_battery_charge_current_limit` | Battery Charge Current Limit | A | |
@@ -189,7 +189,7 @@ Changes are written to the inverter via the Sunsynk API. After writing, the inte
 |---|---|---|---|
 | `number.{prefix}_setting_zero_export_power` | Zero Export Power | W | 0–inverter max |
 | `number.{prefix}_setting_solar_max_sell_power` | Solar Max Sell Power | W | 0–inverter max |
-| `number.{prefix}_setting_pv_max_limit` | PV Max Limit | % | 0–100 |
+| `number.{prefix}_setting_pv_max_limit` | PV Max Limit | W | 0–inverter max — fixed from % in 1.8.3, see [#19](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/19) |
 | `number.{prefix}_setting_sell_time_1_power` … `_6_power` | Slot 1–6 Power | W | Per time slot |
 
 ### Battery
