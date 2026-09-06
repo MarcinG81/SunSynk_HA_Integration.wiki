@@ -28,7 +28,7 @@ Both modes can be active simultaneously on the same inverter.
 
 ### Import vs export price
 
-*Test branch, not released yet.*
+*Since 1.9.0.*
 
 By default both modes read the same **Import/Buy Price Sensor**. If you
 also set an **Export/Sell Price Sensor**, charging decisions keep using
@@ -80,7 +80,7 @@ Any HA entity with a numeric state works:
 | Field | Description |
 |---|---|
 | **Import/Buy Price Sensor** | Pick any HA sensor or input_number. Leave blank to disable the Tariff Manager entirely. Drives cheap-rate charging. |
-| **Export/Sell Price Sensor** *(optional, test branch, not released yet)* | Drives expensive-rate discharging instead of the import price above. Leave blank to use the import price for both — see [Import vs export price](#import-vs-export-price). |
+| **Export/Sell Price Sensor** *(optional, since 1.9.0)* | Drives expensive-rate discharging instead of the import price above. Leave blank to use the import price for both — see [Import vs export price](#import-vs-export-price). |
 | **Price data max age (minutes)** | If a sensor has not updated within this many minutes, that sensor's mode (charging for import, discharging for export) is stopped as a safety measure. Default 90. Set to 1440 to effectively disable. |
 
 ### Cheap-rate charging

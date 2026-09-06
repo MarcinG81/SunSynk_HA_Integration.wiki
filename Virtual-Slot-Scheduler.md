@@ -1,8 +1,8 @@
 # Virtual Slot Scheduler
 
 > **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1, a
-> write-reliability bug fixed in 1.8.2. Write verification (below) is on a
-> test branch, not released yet.** Ships disabled by default (same
+> write-reliability bug fixed in 1.8.2, write verification added in
+> 1.9.0.** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -166,7 +166,7 @@ Removes a previously defined slot.
   - `next_boundary` — ISO timestamp of the next transition
   - `virtual_slots` — full list of defined slots
 
-## Write verification (fail-safe) *(test branch, not released yet)*
+## Write verification (fail-safe, since 1.9.0)
 
 Every setting write is followed by a fresh, uncached read of that setting
 straight from the Sunsynk API. If the value read back doesn't match what

@@ -104,7 +104,7 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 
 ### Generator
 
-*Test branch, not released yet.*
+*Since 1.9.0.* Confirmed against a real SolarEdge-as-microinverter setup wired into the generator port — tracked the vendor app's own reading correctly ([#17](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/17)).
 
 | Entity ID | Friendly Name | Unit | Notes |
 |---|---|---|---|

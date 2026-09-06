@@ -78,7 +78,7 @@ When a price sensor is configured, it contains:
 - **Peak-rate Discharging** — threshold, discharge current, normal current, minimum SOC (Number entities, editable inline)
 - **Tariff Mode & Battery SOC** — 24-hour history graph
 
-The Price Quality entity's icon/state reflects both sensors when an [Export/Sell Price Sensor](Tariff-Manager#import-vs-export-price) *(test branch, not released yet)* is also configured — see its attributes for the per-sensor breakdown.
+The Price Quality entity's icon/state reflects both sensors when an [Export/Sell Price Sensor](Tariff-Manager#import-vs-export-price) *(since 1.9.0)* is also configured — see its attributes for the per-sensor breakdown.
 
 ### Virtual Slots
 
@@ -93,7 +93,7 @@ Detailed read-only data for troubleshooting:
 - Inverter info (firmware versions, serial, brand, model, status, Internal Power)
 - Grid details (reactive power, power factor, totals)
 - Battery details (BMS data, limits, voltages, Battery SOH)
-- Generator *(test branch, not released yet)* — Generator Power / Micro Inverter Power, only shown if the inverter reports either wired up (see [Entities Reference](Entities-Reference#generator))
+- Generator *(since 1.9.0)* — Generator Power / Micro Inverter Power, only shown if the inverter reports either wired up (see [Entities Reference](Entities-Reference#generator))
 - Plant Pricing (Current Energy Price, Manual Energy Price — see [Entities Reference](Entities-Reference#plant-pricing-entities))
 - All-time totals
 
