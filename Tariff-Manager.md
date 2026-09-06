@@ -114,6 +114,8 @@ Both fields must be filled together; leave both blank for always-on.
 | **Active schedule — start hour (0–23)** | Hour when the manager becomes active. |
 | **Active schedule — end hour (0–23)** | Hour when the manager deactivates. Supports midnight wrap — e.g. start 22, end 6 = 22:00–06:00. |
 
+> **This narrows *when price gets checked at all* — it does not force a charge or discharge on its own.** Outside the window, Tariff Manager does nothing regardless of price; inside it, charging/discharging still only happens if the price crosses your threshold. If you set a schedule and then test by nudging your price sensor at a time outside that window, Mode will correctly stay `idle` no matter what the price says — that's the schedule working as configured, not a bug. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
+
 ---
 
 ## Adjusting thresholds from the UI

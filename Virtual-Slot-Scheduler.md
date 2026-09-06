@@ -185,6 +185,12 @@ If the confirming read itself fails (e.g. a transient network error),
 the write is still treated as successful — verification is a fail-safe
 on top of the write, not a requirement for it.
 
+*Test branch, not released yet:* on a parallel/multi-inverter setup, the
+confirming read waits 2 seconds first. One such setup's API acknowledges
+a write ("send command success") before it has actually propagated to
+the physical inverter — reading back immediately raced ahead of that and
+raised a false Repair for practically every write. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
+
 ## Known limitations / open questions
 
 - **Fixed in 1.7.1:** 1.7.0 owned physical slots 1 and 2, and could
