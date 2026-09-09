@@ -191,6 +191,16 @@ a write ("send command success") before it has actually propagated to
 the physical inverter — reading back immediately raced ahead of that and
 raised a false Repair for practically every write. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 
+*Test branch, not released yet:* on that same parallel setup, battery
+settings (`chargeCurrent`, `dischargeCurrent`, etc.) written independently
+to both the master and the slave corrupted each other — the values ended
+up wrong on *both* units, not just rejected on one. Writes to a parallel
+slave now redirect to that group's master instead (detected via the
+`equipMode` field already present in the data this integration polls),
+matching how the Sunsynk portal itself only needs the master updated.
+Time-slot settings (`time1on`, `cap1`, etc.) are unaffected — those
+verified correctly written to each unit independently.
+
 ## Known limitations / open questions
 
 - **Fixed in 1.7.1:** 1.7.0 owned physical slots 1 and 2, and could
