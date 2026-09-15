@@ -377,7 +377,7 @@ Unlike every other entity in this integration, these read from and write to a **
 
 | Entity ID | Friendly Name | Range | Notes |
 |---|---|---|---|
-| `number.{prefix}_plant_manual_energy_price` | Manual Energy Price | 0–10, step 0.0001 | ⚠️ Writing this **replaces the plant's entire pricing configuration** on the Sunsynk portal with a single Constant Price entry covering the whole day. Any existing Time-of-Use or Live Price setup for that plant is overwritten. Currency and investment figures are read fresh and passed through unchanged. Only shows a value when the plant is already in Constant Price mode — otherwise reads as unknown until you set it |
+| `number.{prefix}_plant_manual_energy_price` | Manual Energy Price | 0–10, step 0.0001 | ⚠️ Writing this **replaces the plant's entire pricing configuration** on the Sunsynk portal with a single Constant Price entry covering the whole day. Any existing Time-of-Use or Live Price setup for that plant is overwritten. Currency and investment figures are read fresh and passed through unchanged. Only shows a value when the plant is already in Constant Price mode — otherwise reads as unknown until you set it. *Test branch, not released yet:* writing this used to fail outright with "Cannot read plant info" — the plant-info call was missing a required `lan` parameter ([#20](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/20)) |
 
 ---
 
