@@ -2,9 +2,8 @@
 
 > **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1, a
 > write-reliability bug fixed in 1.8.2, write verification added in
-> 1.9.0. A missing "Sell" permission fix (below) is on a test branch, not
-> released yet — affects accounts using Zero-Export/Limited to Home work
-> mode.** Ships disabled by default (same
+> 1.9.0, a missing "Sell" permission fix and 30-minute slot-time
+> validation added in 1.9.1.** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -187,34 +186,49 @@ If the confirming read itself fails (e.g. a transient network error),
 the write is still treated as successful — verification is a fail-safe
 on top of the write, not a requirement for it.
 
-*Test branch, not released yet:* on a parallel/multi-inverter setup, the
-confirming read waits 2 seconds first. One such setup's API acknowledges
-a write ("send command success") before it has actually propagated to
-the physical inverter — reading back immediately raced ahead of that and
-raised a false Repair for practically every write. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
+*Since 1.9.1:* on a parallel/multi-inverter setup, the confirming read
+waits 2 seconds first. One such setup's API acknowledges a write ("send
+command success") before it has actually propagated to the physical
+inverter — reading back immediately raced ahead of that and raised a
+false Repair for practically every write. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 
-*Test branch, not released yet:* on that same parallel setup, battery
-settings (`chargeCurrent`, `dischargeCurrent`, etc.) written independently
-to both the master and the slave corrupted each other — the values ended
-up wrong on *both* units, not just rejected on one. Writes to a parallel
+*Since 1.9.1:* on that same parallel setup, battery settings
+(`chargeCurrent`, `dischargeCurrent`, etc.) written independently to both
+the master and the slave corrupted each other — the values ended up
+wrong on *both* units, not just rejected on one. Writes to a parallel
 slave now redirect to that group's master instead (detected via the
 `equipMode` field already present in the data this integration polls),
 matching how the Sunsynk portal itself only needs the master updated.
 Time-slot settings (`time1on`, `cap1`, etc.) are unaffected — those
-verified correctly written to each unit independently.
+verified correctly written to each unit independently. (Note: this alone
+did not resolve the reporter's stuck `dischargeCurrent` value — see
+"Sell" permission below, which turned out to be the bigger piece.)
+
+## Time-of-day granularity
+
+*Since 1.9.1.* Sunsynk's System Mode Timer only accepts `:00`/`:30`
+minute values for slot start/end times — confirmed both via the Sunsynk
+portal itself (silently rejects e.g. `22:45`) and
+[chattersley/sunsynk-home-assistant](https://github.com/chattersley/sunsynk-home-assistant)'s
+own docs. A non-half-hour value isn't rejected by the settings-write API
+either — it's just silently ignored by the inverter, which used to be a
+confusing way to discover a slot was never actually going to work.
+`sunsynk.set_virtual_slot`'s `start`/`end` fields and the manual "Time
+Slot N Start" text entities now both require `:00`/`:30`, rejected
+immediately with a clear error. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 
 ## Known limitations / open questions
 
-- **Test branch, not released yet:** discharge slots never enabled the
-  per-slot **"Sell"** permission (`sellTime{n}En`) — a separate field
-  Sunsynk added specifically so battery discharge can be sold to the grid
-  while System Work Mode is Zero-Export/Limited to Home, without
-  switching to Selling First ([Sunsynk support article](https://support.sunsynk.com/support/solutions/articles/103000400768-classic-elite-new-sell-feature)).
+- **Fixed in 1.9.1:** discharge slots never enabled the per-slot
+  **"Sell"** permission (`sellTime{n}En`) — a separate field Sunsynk
+  added specifically so battery discharge can be sold to the grid while
+  System Work Mode is Zero-Export/Limited to Home, without switching to
+  Selling First ([Sunsynk support article](https://support.sunsynk.com/support/solutions/articles/103000400768-classic-elite-new-sell-feature)).
   A virtual discharge slot (or a live Tariff Manager price override)
   could have `on`, `cap` and sell-power all correctly set and still
-  export nothing on an inverter in that work mode. Fixed — the scheduler
-  now enables `sellTime{n}En` whenever it arms a discharge slot, and
-  disables it otherwise. If your account uses Selling First rather than
+  export nothing on an inverter in that work mode. The scheduler now
+  enables `sellTime{n}En` whenever it arms a discharge slot, and disables
+  it otherwise. If your account uses Selling First rather than
   Zero-Export/Limited to Home, this likely never affected you.
   ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 - **Fixed in 1.7.1:** 1.7.0 owned physical slots 1 and 2, and could
