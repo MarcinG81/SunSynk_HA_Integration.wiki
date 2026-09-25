@@ -3,7 +3,8 @@
 > **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1, a
 > write-reliability bug fixed in 1.8.2, write verification added in
 > 1.9.0, a missing "Sell" permission fix and 30-minute slot-time
-> validation added in 1.9.1.** Ships disabled by default (same
+> validation added in 1.9.1, parallel/multi-inverter write handling
+> widened in 1.9.2.** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -192,17 +193,21 @@ command success") before it has actually propagated to the physical
 inverter — reading back immediately raced ahead of that and raised a
 false Repair for practically every write. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 
-*Since 1.9.1:* on that same parallel setup, battery settings
-(`chargeCurrent`, `dischargeCurrent`, etc.) written independently to both
-the master and the slave corrupted each other — the values ended up
-wrong on *both* units, not just rejected on one. Writes to a parallel
-slave now redirect to that group's master instead (detected via the
-`equipMode` field already present in the data this integration polls),
-matching how the Sunsynk portal itself only needs the master updated.
-Time-slot settings (`time1on`, `cap1`, etc.) are unaffected — those
-verified correctly written to each unit independently. (Note: this alone
-did not resolve the reporter's stuck `dischargeCurrent` value — see
-"Sell" permission below, which turned out to be the bigger piece.)
+*Since 1.9.1, widened in 1.9.2:* on a parallel/multi-inverter setup, a
+slave inverter never independently keeps *any* setting — the master
+periodically overwrites it, and this integration writing to both units
+separately just raced against that sync. 1.9.1 first fixed this for
+battery settings only (`chargeCurrent`, `dischargeCurrent`), since a
+diagnostics dump had made time-slot settings look fine written
+independently — that turned out to be a timing artifact: writing a
+slot's start time to the slave *on the Sunsynk portal itself* silently
+reverted to the master's value 10-15 seconds later, well outside this
+integration's 2-second verification window. 1.9.2 widened the redirect
+to every setting. All writes to a parallel slave now redirect to that
+group's master instead (detected via the `equipMode` field already
+present in the data this integration polls) — non-parallel accounts are
+unaffected. As a side effect this also roughly halves per-tick API
+writes on parallel accounts.
 
 ## Time-of-day granularity
 
