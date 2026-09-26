@@ -4,7 +4,7 @@
 > write-reliability bug fixed in 1.8.2, write verification added in
 > 1.9.0, a missing "Sell" permission fix and 30-minute slot-time
 > validation added in 1.9.1, parallel/multi-inverter write handling
-> widened in 1.9.2.** Ships disabled by default (same
+> widened in 1.9.2 and further fixed in 1.9.3.** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -203,11 +203,22 @@ independently — that turned out to be a timing artifact: writing a
 slot's start time to the slave *on the Sunsynk portal itself* silently
 reverted to the master's value 10-15 seconds later, well outside this
 integration's 2-second verification window. 1.9.2 widened the redirect
-to every setting. All writes to a parallel slave now redirect to that
+to every setting — all writes to a parallel slave redirect to that
 group's master instead (detected via the `equipMode` field already
-present in the data this integration polls) — non-parallel accounts are
-unaffected. As a side effect this also roughly halves per-tick API
-writes on parallel accounts.
+present in the data this integration polls); non-parallel accounts are
+unaffected.
+
+*Since 1.9.3:* the redirect alone wasn't quite enough — Tariff Manager
+and Virtual Slot Scheduler both still looped over every *configured*
+serial and wrote each setting once per serial, so a parallel group's
+master ended up receiving the same setting **twice** per tick (once via
+the redirected slave call, once via its own). A second write landing
+right behind the first was, on its own, enough to make the master
+intermittently reject/revert one of them. Both features now iterate a
+deduplicated list (the slave already collapsed into its master), so each
+setting is written exactly once per distinct physical target — this is
+also where the "roughly halves per-tick API writes on parallel accounts"
+side effect actually took effect, not 1.9.2.
 
 ## Time-of-day granularity
 
