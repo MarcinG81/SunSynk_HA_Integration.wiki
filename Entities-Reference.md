@@ -251,7 +251,7 @@ Each of the 6 time slots has:
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
 | `switch.{prefix}_setting_time{N}on` | Grid Charge Slot N | |
-| `switch.{prefix}_setting_sell_time{N}_en` | Sell Time N Enabled | Sunsynk's per-slot "Sell" permission — required (alongside Solar Export) for battery discharge to actually reach the grid while System Work Mode is Zero-Export/Limited to Home. On slots 1 & 6, managed automatically by [Virtual Slot Scheduler](Virtual-Slot-Scheduler) once enabled *(since 1.9.1)*; only matters as a manual switch for slots 2–5 or if you're not using VSS. |
+| `switch.{prefix}_setting_sell_time{N}_en` | Sell Time N Enabled | Sunsynk's per-slot "Sell" permission — required (alongside Solar Export) for battery discharge to actually reach the grid while System Work Mode is Zero-Export/Limited to Home. Writes the underlying `sellTime{N}on` API field *(corrected in 1.9.4 — 1.9.1 wrote a field name, `sellTime{N}En`, that doesn't actually exist)*; the entity's own name/ID keeps the `_en` suffix for compatibility. On slots 1 & 6, managed automatically by [Virtual Slot Scheduler](Virtual-Slot-Scheduler) once enabled; only matters as a manual switch for slots 2–5 or if you're not using VSS. |
 
 ### Active Days
 

@@ -2,9 +2,11 @@
 
 > **Status: released in 1.7.0, physical slot ownership fixed in 1.7.1, a
 > write-reliability bug fixed in 1.8.2, write verification added in
-> 1.9.0, a missing "Sell" permission fix and 30-minute slot-time
-> validation added in 1.9.1, parallel/multi-inverter write handling
-> widened in 1.9.2 and further fixed in 1.9.3.** Ships disabled by default (same
+> 1.9.0, a missing "Sell" permission fix (wrong field name) and
+> 30-minute slot-time validation added in 1.9.1, parallel/multi-inverter
+> write handling widened in 1.9.2 and further fixed in 1.9.3, the "Sell"
+> permission field name corrected in 1.9.4, and slot writes scoped to
+> their own slot in 1.9.5.** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -220,6 +222,24 @@ setting is written exactly once per distinct physical target — this is
 also where the "roughly halves per-tick API writes on parallel accounts"
 side effect actually took effect, not 1.9.2.
 
+*Since 1.9.5:* a single slot write (e.g. `time1on`) used to resend every
+*other* slot's cached data too — all 36 System Mode Timer keys across all
+6 slots, plus unrelated global settings — because the write-payload
+builder groups certain settings so a write doesn't accidentally blank out
+fields the API expects alongside it, and the group it used for any slot
+field was that entire 36-key set rather than just the slot actually being
+written. On a parallel/dual-inverter setup a reporter confirmed this (a)
+multiplied write volume enough to visibly desync master/slave — the
+inverter screen visibly flickered many times per write, with intermittent
+Repairs raised against both units — and (b) reintroduced a stale,
+untouched slot's own start time into the payload, which silently
+corrupted the *targeted* slot's end time, since Sunsynk derives slot N's
+end from slot N+1's start. Each slot write now only carries its own 6
+fields; non-slot System Mode Timer settings (`solarSell`, `pvMaxLimit`,
+`sysWorkMode`, weekday flags, generator timer on-flags) are unaffected —
+only the slot-indexed fields were ever implicated.
+([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
+
 ## Time-of-day granularity
 
 *Since 1.9.1.* Sunsynk's System Mode Timer only accepts `:00`/`:30`
@@ -235,16 +255,24 @@ immediately with a clear error. ([#21](https://github.com/MarcinG81/SunSynk_HA_I
 
 ## Known limitations / open questions
 
-- **Fixed in 1.9.1:** discharge slots never enabled the per-slot
-  **"Sell"** permission (`sellTime{n}En`) — a separate field Sunsynk
-  added specifically so battery discharge can be sold to the grid while
-  System Work Mode is Zero-Export/Limited to Home, without switching to
-  Selling First ([Sunsynk support article](https://support.sunsynk.com/support/solutions/articles/103000400768-classic-elite-new-sell-feature)).
+- **Fixed in 1.9.1, field name corrected in 1.9.4:** discharge slots
+  never enabled the per-slot **"Sell"** permission — a separate field
+  Sunsynk added specifically so battery discharge can be sold to the grid
+  while System Work Mode is Zero-Export/Limited to Home, without
+  switching to Selling First
+  ([Sunsynk support article](https://support.sunsynk.com/support/solutions/articles/103000400768-classic-elite-new-sell-feature)).
   A virtual discharge slot (or a live Tariff Manager price override)
   could have `on`, `cap` and sell-power all correctly set and still
-  export nothing on an inverter in that work mode. The scheduler now
-  enables `sellTime{n}En` whenever it arms a discharge slot, and disables
-  it otherwise. If your account uses Selling First rather than
+  export nothing on an inverter in that work mode. 1.9.1 wrote this as
+  `sellTime{n}En`, guessed from naming convention — that field doesn't
+  actually exist in the Sunsynk API, so the 1.9.1 fix silently did
+  nothing. A reporter's own raw settings dump showed the real field is
+  `sellTime{n}on`: `sellTime3on` was `true` for the one slot they'd
+  manually ticked "Sell" on via the inverter screen. 1.9.4 corrects the
+  field name, and also fixes the write-payload grouping so
+  `sellTime{n}on` actually gets sent alongside its own slot's other
+  fields instead of alone (a lone-field write was silently dropped by
+  the API). If your account uses Selling First rather than
   Zero-Export/Limited to Home, this likely never affected you.
   ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 - **Fixed in 1.7.1:** 1.7.0 owned physical slots 1 and 2, and could
