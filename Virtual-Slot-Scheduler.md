@@ -5,8 +5,9 @@
 > 1.9.0, a missing "Sell" permission fix (wrong field name) and
 > 30-minute slot-time validation added in 1.9.1, parallel/multi-inverter
 > write handling widened in 1.9.2 and further fixed in 1.9.3, the "Sell"
-> permission field name corrected in 1.9.4, and slot writes scoped to
-> their own slot in 1.9.5.** Ships disabled by default (same
+> permission field name corrected in 1.9.4, slot writes scoped to
+> their own slot in 1.9.5, and slot 1 given a controlled end time via
+> slot 2 in 1.9.6.** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -45,32 +46,65 @@ reliably act on the out-of-order slot.
 
 ## How it works
 
-The Virtual Slot Scheduler takes **exclusive ownership of physical time
-slots 1 and 6** — the only pair the firmware actually supports wrapping
-past midnight (slots 2-5 are turned off once and left alone; nothing
-you've configured manually there is touched).
+### The core idea: 10 virtual slots, 2 physical registers
 
-Rather than a symmetric "current/next" pair that can sit on either
-physical slot, slot 1 and slot 6 have fixed roles: **slot 1 always holds
-the earlier time-of-day boundary, slot 6 always holds the later one.**
-This is recomputed fresh on every tick:
+Sunsynk's own System Mode Timer only gives you 6 physical slots, and (per
+the constraint above) really only lets you use them safely if every
+slot's start time increases monotonically — which is awkward for
+anything beyond a couple of fixed daily windows. The Virtual Slot
+Scheduler lets you define up to **10 windows in Home Assistant** instead,
+each with its own time range, mode, current, target SOC and (for
+discharge) sell power — and resolves whichever one actually matters
+*right now* onto the inverter, recomputing on every tick rather than
+trying to pre-load all 10 onto hardware that only has 6 slots.
 
-- Whichever of (what's active right now, what's coming up next) has the
-  earlier time-of-day goes on slot 1.
-- Whichever has the later time-of-day — including the boundary that
-  wraps past midnight — goes on slot 6.
-- Which one is actually "in force" flips between slot 1 and slot 6 as the
-  day progresses, but their relative time ordering never does, so the
-  chronological-ordering rule above is never violated.
+To do that safely it takes **exclusive ownership of physical slots 1 and
+6** — the only pair the firmware allows to wrap past midnight — and
+disables slots 2-5 once, on first enable (see ["Slot 2's borrowed
+role"](#slot-2s-borrowed-role-since-196) below for the one exception).
 
-This lets you define up to **10 virtual charge/discharge windows** in HA
-— more granular than the inverter's native 6 slots — without fighting
-the single-breakpoint-per-slot hardware limitation.
+### Resolving "what should be active" on every tick
+
+Every tick (on each coordinator refresh, and immediately after any
+`set_virtual_slot`/`clear_virtual_slot` call or Tariff Manager state
+change) the scheduler works out two things independently:
+
+1. **What's active right now** — the highest-`priority` virtual slot
+   whose time window contains the current moment (ties broken by
+   shorter duration, then lowest slot ID), or idle if nothing matches.
+2. **What's coming up next** — the earliest point in time at which that
+   answer could change: either the active window's own end, or the next
+   enabled slot's start, whichever comes first.
+
+These two answers — "active" and "upcoming" — are exactly the two things
+that need to live on physical hardware at once: one slot holding what
+should be happening *now*, one slot pre-armed with what should happen
+*next*, so the inverter can switch over on its own the instant the clock
+reaches that boundary, with no HA-side polling latency.
+
+### Slot 1 vs slot 6: assigned by time-of-day, not by "current/next"
+
+This is the part that trips people up: slot 1 and slot 6 are **not** a
+"current slot" / "next slot" pair that swaps roles. They're assigned
+purely by comparing the two answers' time-of-day as `HH:MM` strings:
+
+- Whichever of (active, upcoming) has the **earlier** `HH:MM` always goes
+  on **slot 1**.
+- Whichever has the **later** `HH:MM` — including a window that wraps
+  past midnight — always goes on **slot 6**.
+
+Which one is actually "in force" flips between physical slot 1 and slot
+6 as the day progresses, but slot 1's start time-of-day is *always* ≤
+slot 6's. That's deliberate: it's the only way to guarantee the
+chronological-ordering rule at the top of this page is never violated,
+no matter what you've scheduled. (Reported and fixed in 1.7.1 — see
+"Known limitations" below.)
 
 A live price decision from the Tariff Manager (`is_charging_active` /
-`is_discharging_active`) always takes priority over the virtual schedule
-and is applied **instantly** by patching whichever of slot 1 / slot 6 is
-currently active — it doesn't need a breakpoint of its own, so there's no
+`is_discharging_active`) always takes priority over the virtual
+schedule, and is applied **instantly** by patching whichever physical
+slot is currently active (cap / sell power / on-flag) without touching
+its start time — it doesn't need a breakpoint of its own, so there's no
 delay waiting for a slot boundary.
 
 Priority order, highest first:
@@ -81,6 +115,56 @@ Priority order, highest first:
    `priority` number always wins, e.g. `priority: 2` beats `priority: 1`
 3. **Idle** — nothing scheduled; normal charge/discharge currents are
    restored if configured
+
+### Slot 2's borrowed role (since 1.9.6)
+
+Sunsynk doesn't give a slot an explicit "end time" field — a slot's end
+is *derived* from the next physical slot's own start time, and this
+turned out to apply even to a disabled slot. Slot 1 is always followed
+by slot 2 in that derivation, but slot 2 was never one of the two slots
+this scheduler owns — so slot 2's leftover start time from whatever was
+configured *before* the scheduler took ownership was silently capping
+slot 1's real end. A reporter caught this directly on the inverter
+screen: a virtual window meant to run 21:00-21:30 showed as "21:00 -
+05:30", where 05:30 was slot 2's old, untouched grid-charge start.
+
+Slot 2 is still never enabled — `time2on` stays off, so it never charges
+or discharges on its own — but its **start time** is now kept pinned to
+slot 6's start on every write. That's always a validly-ordered value:
+since slot 1 is defined as whichever boundary has the earlier
+time-of-day, `slot1_start ≤ slot6_start` holds by construction, so slot
+2 (bounding slot 1) can never end up earlier than slot 1 itself. Slots
+3-5 are not touched this way — only the slot 1 → slot 2 boundary was
+ever directly implicated in reports.
+
+### Writing it out: idempotent, grouped, redirect-aware
+
+Nothing above happens on a fixed timer of its own — it's re-evaluated
+every tick, but only **actually written** to the inverter when the
+computed values differ from what was last written (tracked per physical
+slot, per the live current/SOC register, and for the slot 2 boundary).
+An unattended system that isn't changing state generates no API traffic
+beyond the normal coordinator poll.
+
+When a write does happen, it goes through the same coordinator path as
+every other setting in this integration:
+
+- **Write-verification** re-reads the value back and raises a Home
+  Assistant Repair on a genuine mismatch — see below.
+- **Settings-group payload scoping**: Sunsynk's write API requires
+  certain related fields to travel together in one payload or it treats
+  the missing ones as blanked, but a slot's own 6 fields (`on`, `cap`,
+  sell power, start, sell-permission, sell-voltage) are grouped with
+  *only each other* — never with any other slot, and never with
+  unrelated global settings. This used to be one 36-key group covering
+  every slot at once; a parallel-inverter reporter's screen visibly
+  flickered from writing far more than needed on every change, and it
+  reintroduced exactly the kind of stale-neighbor-value problem slot 2's
+  boundary pinning above had to work around. See the changelog history
+  under "Write verification" for the full story (#21).
+- **Parallel/multi-inverter redirect**: on a system with a parallel
+  slave inverter, every write this scheduler makes is automatically
+  redirected to the group's master — see below.
 
 ## Setup
 
@@ -253,8 +337,73 @@ confusing way to discover a slot was never actually going to work.
 Slot N Start" text entities now both require `:00`/`:30`, rejected
 immediately with a clear error. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 
+## Design notes: why this is (and isn't) complicated
+
+This feature has grown a fair amount of machinery since 1.7.0 — dynamic
+slot 1/6 reassignment, a borrowed slot 2 boundary, per-slot write-payload
+scoping, a parallel-inverter write redirect, three separate
+change-detection caches, write verification with a delay. Worth asking
+directly: is that overengineered? Reviewing it end to end (2026-09-30):
+
+**Traced to a real, evidenced constraint — not speculative, not
+gold-plating:**
+- Owning only slots 1 & 6, and the earlier/later assignment rule, comes
+  directly from Sunsynk's own documented ordering constraint plus a real
+  failure (#10/1.7.1) on physical hardware when it was violated.
+- The slot 2 boundary pin exists because slot 1 otherwise has *no*
+  controlled end at all — not a nice-to-have, a functional gap, found by
+  a reporter watching their own inverter screen (#21/1.9.6).
+- Per-slot write-payload scoping replaced a single 36-key group after
+  that wider group was shown (screen recordings, Repairs) to both
+  multiply write volume and reintroduce the exact stale-neighbor-value
+  problem slot 2's fix had to work around (#21/1.9.5).
+- The parallel-inverter redirect (`write_target_serials` +
+  `_resolve_parallel_write_target`) exists because a slave inverter
+  doesn't independently retain *any* setting — confirmed by the same
+  reporter writing directly on the Sunsynk portal, bypassing this
+  integration entirely, and watching the slave's value revert on its
+  own. Two separate mechanisms doing similar-looking work isn't
+  accidental duplication: `write_target_serials` stops *this
+  integration's own* write loops from iterating a slave at all (avoiding
+  the double-write-to-master bug fixed in 1.9.3), while
+  `_resolve_parallel_write_target` is the last line of defense inside
+  `async_write_setting()` itself — it also catches a user directly
+  toggling one of the manual switch/number entities exposed for the
+  slave's own device, a path that never goes through
+  `write_target_serials`.
+- Write verification's delay and value-tolerant comparison both trace to
+  specific false-positive Repairs seen in production (a relayed "success"
+  response racing ahead of actual propagation; booleans/numbers echoed
+  back in different string formats).
+
+**A real, if minor, simplification opportunity:** the three
+change-detection caches (`_last_written` per physical slot,
+`_last_current_key` for the live current/SOC register, and
+`_last_written_slot2_boundary`) are hand-rolled separately with slightly
+different shapes, rather than one generic "write if changed" helper
+keyed by a logical name. Functionally fine and fully tested — this is a
+style observation, not a bug, and hasn't been acted on since refactoring
+working, tested write-path code carries its own risk without a concrete
+need.
+
+**One open question, not yet answered by evidence:** slots 3-5 still
+carry whatever start times they had before the scheduler took ownership.
+If Sunsynk's ordering validation also considers conflicts *between*
+disabled slots (not just disabled-vs-enabled), a future report might
+show the same class of bug slot 2 just got fixed for. No evidence either
+way yet — see "Known limitations" below.
+
 ## Known limitations / open questions
 
+- **Open question, since 1.9.6:** slot 2's start is now pinned to slot 6's
+  to give slot 1 a controlled end (see "Slot 2's borrowed role" above),
+  but slots 3-5 still carry whatever start times they had before the
+  scheduler took ownership. If Sunsynk's ordering validation also
+  considers conflicts *between* disabled slots (not just
+  disabled-vs-enabled), a setup could theoretically still hit a
+  chronological-ordering conflict there. No evidence of this yet on any
+  reported setup.
+  ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
 - **Fixed in 1.9.1, field name corrected in 1.9.4:** discharge slots
   never enabled the per-slot **"Sell"** permission — a separate field
   Sunsynk added specifically so battery discharge can be sold to the grid

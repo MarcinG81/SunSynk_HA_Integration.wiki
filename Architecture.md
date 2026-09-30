@@ -91,7 +91,7 @@ The Sunsynk API uses a two-step authentication flow:
 
 ## API client (`api/client.py`)
 
-`SunsynkClient` wraps all API calls. `async_fetch_all()` fires all 8 endpoint calls concurrently using `asyncio.gather()`:
+`SunsynkClient` wraps all API calls. `async_fetch_all()` fires all 9 endpoint calls concurrently using `asyncio.gather()`:
 
 | Method | Endpoint | Key in `coordinator.data[serial]` |
 |---|---|---|
@@ -103,8 +103,11 @@ The Sunsynk API uses a two-step authentication flow:
 | `async_get_output` | `GET /api/v1/inverter/{sn}/realtime/output` | `output` |
 | `async_get_temp` | `GET /api/v1/inverter/{sn}/output/day` | `temp` |
 | `async_get_settings` | `GET /api/v1/common/setting/{sn}/read` | `settings` |
+| `async_get_flow_data` | `GET /api/v1/inverter/{sn}/flow` | `flow` |
 
-Writing a setting: `POST /api/v1/common/setting/{sn}/set` with the full settings payload (Sunsynk requires the entire setting group to be written together, not individual keys).
+`async_get_plant_info` (`GET /api/v1/plant/{plantId}`, requires a `lan` query param the API otherwise rejects with a 400) is fetched separately, once `inverter.plant.id` is known — see `_async_update_data()` below.
+
+Writing a setting: `POST /api/v1/common/setting/{sn}/set` with the full settings-group payload — Sunsynk requires certain related keys to be written together or it treats the ones left out as blanked. See "Settings-group payload scoping" below for exactly which keys travel together and why that grouping is now *narrower* than "every setting page at once."
 
 ---
 
@@ -125,6 +128,8 @@ Extends `DataUpdateCoordinator[dict[str, dict[str, Any]]]`. The data dict is:
     "output":   { ... },   # from async_get_output
     "temp":     { ... },   # from async_get_temp
     "settings": { ... },   # from async_get_settings
+    "flow":     { ... },   # from async_get_flow_data
+    "plant":    { ... },   # from async_get_plant_info, {} if no plant linked
   },
   "SN789012": { ... },
 }
@@ -133,10 +138,36 @@ Extends `DataUpdateCoordinator[dict[str, dict[str, Any]]]`. The data dict is:
 If a single serial's fetch fails, the coordinator keeps the previous data for that serial and logs an error — other serials continue updating normally.
 
 `async_write_setting(serial, key, value)`:
-- Reads current settings from `coordinator.data` (falls back to a fresh API fetch if unavailable)
-- Determines which setting group the key belongs to (`BATTERY_SETTING_KEYS` or `SYSTEM_MODE_SETTING_KEYS`)
-- Writes the full group payload to the API (Sunsynk requires the whole group)
-- Calls `async_request_refresh()` to update state
+1. Resolves the write target via `_resolve_parallel_write_target()` — see "Parallel/multi-inverter write redirect" below.
+2. Reads current settings from `coordinator.data` (falls back to a fresh API fetch if unavailable).
+3. Determines which setting group `key` belongs to and builds the payload from **only** that group's keys (plus the one being changed) — see "Settings-group payload scoping" below.
+4. Writes the payload to the API, updates `coordinator.data` immediately (not waiting on the debounced refresh — see the regression test docstring at the top of `tests/test_coordinator.py`), then calls `_async_verify_write()`.
+5. `_async_verify_write()` waits `_VERIFY_WRITE_DELAY_SECONDS` (2s — some accounts relay writes asynchronously and need time to actually propagate), re-reads the setting, and raises/clears a `setting_write_mismatch_{serial}_{key}` Repair via `homeassistant.helpers.issue_registry` on a genuine mismatch. Comparison (`_values_match()`) tolerates the API's own quirks: booleans echoed as `"true"`/`"false"` against the `1`/`0` sent, numbers with inconsistent string formatting.
+6. Calls `async_request_refresh()`.
+
+#### Settings-group payload scoping
+
+Three tiers, checked in this order, each key falling through to the next if it doesn't match:
+
+| Tier | Constant | Scope |
+|---|---|---|
+| 1 | `BATTERY_SETTING_KEYS` (`const.py`) | ~30 battery-related keys, all written together |
+| 2 | `SLOT_SETTING_KEY_GROUPS[n]` (`const.py`) | Each System Mode Timer slot's own 6 fields (`time{n}on`, `cap{n}`, `sellTime{n}Pac`, `sellTime{n}`, `sellTime{n}on`, `sellTime{n}Volt`) — grouped **only with each other**, never with another slot or with tier 3's global keys |
+| 3 | `SYSTEM_MODE_SETTING_KEYS` (`const.py`) | Non-slot System Mode Timer settings: `solarSell`, `pvMaxLimit`, `sysWorkMode`, weekday on-flags, generator timer on-flags, etc. |
+| (fallback) | — | Any key matching none of the above is written alone |
+
+Tier 2 used to be folded into tier 3 as one 36-key group covering every slot at once. A parallel-inverter reporter's screen visibly flickered from resending far more than necessary on every single-field write, and — more importantly — it silently reintroduced a stale, untouched slot's own start time into every write, corrupting a targeted slot's *derived* end time (Sunsynk computes a slot's end from the next slot's start; see [Virtual-Slot-Scheduler](Virtual-Slot-Scheduler#slot-2s-borrowed-role-since-196)). Narrowed to per-slot groups in 1.9.5 ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)).
+
+#### Parallel/multi-inverter write redirect
+
+Two cooperating mechanisms, both keyed off `inverter.parallel` / `inverter.equipMode` (0 = slave, 1 = master) already present in each poll's data:
+
+- **`_resolve_parallel_write_target(serial, setting_key)`** — called unconditionally at the top of every `async_write_setting()`. If `serial` is a parallel slave, returns its group's master's serial instead; otherwise returns `serial` unchanged. This is the actual redirect — it's what makes it safe to write to *any* serial, including one the user picked directly (e.g. toggling a manual switch/number entity exposed for the slave's own device).
+- **`coordinator.write_target_serials`** (property) — `coordinator.serials` with any parallel slave already collapsed into its master. Every write *loop* in this codebase (Tariff Manager, Virtual Slot Scheduler) iterates this instead of `serials` directly. Without it, a loop iterating both a slave and its master would call `async_write_setting()` twice for the same setting — once via the slave (silently redirected to the master by the mechanism above) and once via the master directly — landing two writes on the master in quick succession, which was itself enough to make it intermittently reject/revert one of them (fixed in 1.9.3).
+
+These aren't redundant: `write_target_serials` is what write *loops* should iterate (so the master is never asked twice), while `_resolve_parallel_write_target` is the unconditional safety net inside the single-setting write path itself, catching every caller — including ones that don't go through a loop at all.
+
+Both exist because a parallel slave doesn't independently retain *any* setting — the master periodically re-syncs it — confirmed by a reporter writing directly on the Sunsynk portal (bypassing this integration) and watching a slave's value silently revert to the master's within 10-15 seconds.
 
 ### SolarForecastCoordinator
 
@@ -178,6 +209,27 @@ The kWh calculation iterates over all hourly time slots, filters by date (today 
 
 ---
 
+## Virtual Slot Scheduler (`virtual_slots.py`)
+
+Full user-facing explanation: [Virtual-Slot-Scheduler](Virtual-Slot-Scheduler). This section is the code-level map.
+
+- **`VirtualSlot`** (frozen dataclass) — one user-defined window (`slot_id` 1-10, `start`/`end` `HH:MM`, `mode`, `weekdays`, `current`, `target_soc`, `sell_power`, `priority`, `enabled`). `window_containing(now)` and `next_start_after(after)` do the actual calendar math (weekday-aware, midnight-wrap-aware via `_duration_minutes`).
+- **`Resolution`** — what should be in force on a physical slot: `mode`, `current`, `target_soc`, `sell_power`, `source` (`"price_override"` / `"virtual_slot:<id>"` / `"none"`).
+- **`VirtualSlotScheduler._resolve_virtual(at)`** — picks the highest-priority `VirtualSlot` whose window contains `at` (ties: shorter duration, then lowest `slot_id`), and separately computes `next_boundary` (earliest point the answer could change) by taking the min of the chosen slot's own window end and every *other* enabled slot's next start.
+- **`_resolve_override()`** — reads `TariffChargingManager.is_charging_active` / `is_discharging_active`, if a manager is configured. Takes priority over `_resolve_virtual()` when active.
+- **`_plan(now)`** builds a `_TickPlan`: calls both resolvers above, then assigns (active, upcoming) to (slot 1, slot 6) by comparing their `HH:MM` strings — the smaller one is always slot 1's `start`, per the module docstring's chronological-ordering rationale. Returns `slot1`/`slot1_start`/`slot6`/`slot6_start`/`active_resolution`/`active_physical`/`next_boundary`.
+- **`_async_tick()`** — calls `_plan()`, then:
+  - `_write_window_if_changed(1, plan.slot1, plan.slot1_start)` / `(6, plan.slot6, plan.slot6_start)` — writes `on`/`cap`/`pac`/`start`/`en` (via `_PHYSICAL_KEYS[1|6]`) only if the `(on, cap, pac, start, sell_en)` tuple differs from `_last_written[index]`.
+  - `_write_slot2_boundary_if_changed(plan.slot6_start)` — writes `sellTime2` = `slot6_start` only if it differs from `_last_written_slot2_boundary`. See [Virtual-Slot-Scheduler § Slot 2's borrowed role](Virtual-Slot-Scheduler#slot-2s-borrowed-role-since-196).
+  - `_apply_current_if_changed(plan.active_resolution)` — writes `chargeCurrent`/`dischargeCurrent` (or restores `_normal_charge_current`/`_normal_discharge_current` on idle) only if `(key, value)` differs from `_last_current_key`. Skipped entirely while a price override is active — `TariffChargingManager` owns those registers then.
+  - All three write loops iterate `self._coordinator.write_target_serials`, never `.serials` directly.
+- **`_async_bootstrap()`** (on enable) — writes `time2on`/`time3on`/`time4on`/`time5on` = 0 once (`_UNUSED_SLOT_ON_KEYS`), resets all three "last written" caches to force a fresh write, then calls `_async_tick()`.
+- **`_async_shutdown()`** (on disable) — writes `time1on`/`time6on` = 0; slots 2-5 (including slot 2's borrowed start time) are left as-is, since they're already disabled and harmless.
+
+Persistence: slot definitions are stored via `homeassistant.helpers.storage.Store` (`STORAGE_VERSION = 1`), loaded in `async_load()`, saved in `_async_persist()` after every `async_set_slot()`/`async_clear_slot()`. Nothing about the "last written" caches is persisted — a restart just means one extra unconditional write cycle on the next tick, which is harmless (see the Known Limitations entry on the wiki page).
+
+---
+
 ## Dashboard generation (`dashboard.py`)
 
 `build_dashboard(prefix, eid, forecast_eid)` returns a pure Python dict representing a complete Lovelace dashboard configuration. No YAML parsing — it produces the dict directly so it can be serialised by HA's Lovelace storage system.
@@ -214,5 +266,6 @@ No other changes are needed. The sensor is automatically picked up by `ALL_STATI
 ## Adding a new writable setting
 
 1. Add a `NumberEntityDescription` or `SwitchEntityDescription` to `number.py` or `switch.py`
-2. Set the `key` to match the exact Sunsynk API setting field name (e.g. `"chargeCurrent"`)
-3. If the setting belongs to a named group (battery or system mode), add its key to `BATTERY_SETTING_KEYS` or `SYSTEM_MODE_SETTING_KEYS` in `const.py` — this ensures the entire group is written together
+2. Set the `setting_key` to match the exact Sunsynk API setting field name — **verify it against a real settings dump if at all possible**, not just naming convention. `sellTime{n}En` looked like a reasonable guess and doesn't exist; the real field, `sellTime{n}on`, only surfaced from a reporter's own raw API dump (#21/1.9.4).
+3. If the setting needs other fields sent alongside it in the same write (Sunsynk blanks anything left out of certain payloads), add its key to the right group in `const.py`: `BATTERY_SETTING_KEYS`, a per-slot entry in `SLOT_SETTING_KEY_GROUPS` (only for a *new* physical System Mode Timer slot field), or `SYSTEM_MODE_SETTING_KEYS` for a non-slot System Mode Timer setting. **Keep slot-indexed keys out of `SYSTEM_MODE_SETTING_KEYS`** — see "Settings-group payload scoping" above for why that group was deliberately narrowed in 1.9.5.
+4. If unsure whether grouping is even needed, don't guess — a key with no group (the fallback in `async_write_setting()`) is written alone, which is exactly what caused the #21 sell-permission bug when it turned out grouping *was* required. When in doubt, test against real hardware or ask a reporter with the relevant setup to confirm.
