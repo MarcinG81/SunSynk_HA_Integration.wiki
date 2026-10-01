@@ -6,8 +6,11 @@
 > 30-minute slot-time validation added in 1.9.1, parallel/multi-inverter
 > write handling widened in 1.9.2 and further fixed in 1.9.3, the "Sell"
 > permission field name corrected in 1.9.4, slot writes scoped to
-> their own slot in 1.9.5, and slot 1 given a controlled end time via
-> slot 2 in 1.9.6.** Ships disabled by default (same
+> their own slot in 1.9.5, slot 1 given a controlled end time via
+> slot 2 in 1.9.6, a price-override discharge no longer capped at 0 W
+> export in 1.9.7, and the 1.9.1 30-minute slot-time restriction relaxed
+> back to any well-formed `HH:MM` in 1.9.8 (it turned out to be
+> inverter-model-dependent, not universal).** Ships disabled by default (same
 > pattern as the Tariff Manager switch) — turning it on takes ownership of
 > physical time slots 1 & 6, so read this whole page before enabling it.
 > If you installed 1.7.0 and a virtual slot with a start time later than
@@ -326,16 +329,25 @@ only the slot-indexed fields were ever implicated.
 
 ## Time-of-day granularity
 
-*Since 1.9.1.* Sunsynk's System Mode Timer only accepts `:00`/`:30`
-minute values for slot start/end times — confirmed both via the Sunsynk
-portal itself (silently rejects e.g. `22:45`) and
+*Since 1.9.1, relaxed in 1.9.8.* 1.9.1 restricted slot start/end times to
+`:00`/`:30` minute values, after one reporter's Sunsynk portal test
+silently rejected `22:45` — assumed at the time to be a hard inverter-side
+requirement, also seemingly supported by
 [chattersley/sunsynk-home-assistant](https://github.com/chattersley/sunsynk-home-assistant)'s
-own docs. A non-half-hour value isn't rejected by the settings-write API
-either — it's just silently ignored by the inverter, which used to be a
-confusing way to discover a slot was never actually going to work.
-`sunsynk.set_virtual_slot`'s `start`/`end` fields and the manual "Time
-Slot N Start" text entities now both require `:00`/`:30`, rejected
-immediately with a clear error. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
+docs describing the portal's slots as 30-minute. A later reporter's
+real-world use of [Predbat](https://github.com/springfall2008/batpred) —
+which writes 5-minute-granularity schedules straight through this same
+settings-write API — showed their inverter accepts and executes
+non-`:00`/`:30` values without issue
+([#25](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/25)).
+The portal's dropdown turned out to be a UI convention, not a universal
+API/firmware constraint, and apparently varies by inverter model or
+firmware version. `sunsynk.set_virtual_slot`'s `start`/`end` fields and
+the manual "Time Slot N Start" text entities now only validate a
+well-formed `HH:MM` — if your specific inverter silently ignores a
+non-`:00`/`:30` value (as the original #21 reporter's did), stick to
+`:00`/`:30` on yours; there's currently no way for this integration to
+know which behavior your hardware has other than testing it.
 
 ## Design notes: why this is (and isn't) complicated
 
