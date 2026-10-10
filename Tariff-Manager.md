@@ -6,6 +6,8 @@ The Tariff Manager watches any Home Assistant electricity price sensor and autom
 
 ## How it works
 
+> **Important: on its own, Tariff Manager only changes the charge and discharge *current*.** It doesn't switch grid charging on or off. Whether the inverter may charge from the grid at all is decided by the **Grid Charge** tick on whichever System Mode timer slot is active at that moment. If that slot has Grid Charge off, Tariff Manager raises the current but the battery still won't charge from the grid. Either tick Grid Charge on the timer slots covering your cheap hours, or also turn on the [Virtual Slot Scheduler](Virtual-Slot-Scheduler), which puts a grid-charging slot in place for you when Tariff Manager decides it's cheap. ([#30](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/30))
+
 Two independent modes can be enabled separately or together:
 
 ### Cheap-rate charging
@@ -42,6 +44,12 @@ Price data quality (availability/staleness) is tracked separately per
 entity: a problem with the import sensor pauses charging only, a problem
 with the export sensor pauses discharging only — the healthy side keeps
 running.
+
+*Since 2.0.0-beta.2:* a separate export price sensor is only checked for
+being available and numeric, not for its age. Export rates are often fixed
+for months (e.g. Octopus Outgoing), so the sensor rarely updates and used to
+be marked `stale`, which silently blocked every discharge. A single sensor
+used for both sides is still age-checked.
 
 ---
 
@@ -81,7 +89,7 @@ Any HA entity with a numeric state works:
 |---|---|
 | **Import/Buy Price Sensor** | Pick any HA sensor or input_number. Leave blank to disable the Tariff Manager entirely. Drives cheap-rate charging. |
 | **Export/Sell Price Sensor** *(optional, since 1.9.0)* | Drives expensive-rate discharging instead of the import price above. Leave blank to use the import price for both — see [Import vs export price](#import-vs-export-price). |
-| **Price data max age (minutes)** | If a sensor has not updated within this many minutes, that sensor's mode (charging for import, discharging for export) is stopped as a safety measure. Default 90. Set to 1440 to effectively disable. |
+| **Price data max age (minutes)** | If the import price sensor has not updated within this many minutes, any active mode is stopped as a safety measure. Since 2.0.0-beta.2 a separate export price sensor isn't age-checked (see above); on 1.9.x it is, so with a fixed export rate set this high (e.g. 1440). Default 90. |
 
 ### Cheap-rate charging
 
@@ -233,7 +241,7 @@ Setting the normal charge current to `0 A` is not currently supported by the Tar
 
 Until native time-slot switching is added to the Tariff Manager, tariff-only grid charging requires a Home Assistant automation that turns `switch.{prefix}_setting_time1on` on when the price is cheap and off when the cheap period ends. Configure the corresponding Sunsynk time slot, SOC target and days of the week as required.
 
-> **Since 1.7.0 (slot ownership corrected to 1 & 6 in 1.7.1):** the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) gives the Tariff Manager native ownership of time slots 1 & 6, so tariff-only grid charging no longer requires the automation workaround below. It's a separate switch you enable explicitly — see that page for setup.
+> **Since 1.7.0 (slot ownership corrected to 1 & 6 in 1.7.1):** the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) gives the Tariff Manager native ownership of time slots 1 & 6, so tariff-only grid charging no longer requires the automation workaround above. It's a separate switch you enable explicitly — see that page for setup.
 
 ---
 
@@ -264,7 +272,13 @@ Octopus Agile prices are typically cheapest between 00:00–06:00 and most expen
 The switch is only created when a price entity is configured. Go to **Configure** and pick a price sensor.
 
 **Mode never activates even though price is correct**
-Check the **Tariff Price Quality** sensor. If it shows `stale` or `unavailable`, the price data is not being received by HA — fix the price integration first.
+Check the **Tariff Price Quality** sensor. If it shows `unavailable`, the price data is not being received by HA — fix the price integration first. If it shows `stale` for the export side and your export rate is fixed, update to 2.0.0-beta.2 or later, or raise *Price data max age* (e.g. to 1440).
+
+**Tariff Manager kicks in but the battery doesn't charge from the grid**
+Tariff Manager only changes the current. The active timer slot must also have **Grid Charge** ticked, or use the Virtual Slot Scheduler. See the note at the top of this page.
+
+**Settings reset after a restart**
+On 1.9.x the thresholds and currents changed on the device page, and the Tariff Manager switch, were kept in memory only. Set them in **Configure** instead, which is saved permanently. Since 2.0.0-beta.2 changes made on the device page are saved too.
 
 **Charging stops unexpectedly**
 Check the HA notification for the reason. The most common causes are: price rose above threshold, SOC reached the target, or price quality dropped.
