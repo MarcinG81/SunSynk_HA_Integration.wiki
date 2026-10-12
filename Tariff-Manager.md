@@ -89,7 +89,8 @@ Any HA entity with a numeric state works:
 |---|---|
 | **Import/Buy Price Sensor** | Pick any HA sensor or input_number. Leave blank to disable the Tariff Manager entirely. Drives cheap-rate charging. |
 | **Export/Sell Price Sensor** *(optional, since 1.9.0)* | Drives expensive-rate discharging instead of the import price above. Leave blank to use the import price for both — see [Import vs export price](#import-vs-export-price). |
-| **Price data max age (minutes)** | If the import price sensor has not updated within this many minutes, any active mode is stopped as a safety measure. Since 2.0.0-beta.2 a separate export price sensor isn't age-checked (see above); on 1.9.x it is, so with a fixed export rate set this high (e.g. 1440). Default 90. |
+| **Stop when price data looks out of date** | *Since 2.0.0-beta.7, off by default.* When ticked, any active mode stops if the import price sensor hasn't reported within *Price data max age*. Leave it off if your price stays the same for long periods or is set by a helper. An unavailable or non-numeric price always stops Tariff Manager. |
+| **Price data max age (minutes)** | Used only when the option above is ticked (on 1.9.x it always applies). A separate export price sensor isn't age-checked since 2.0.0-beta.2; on 1.9.x it is, so with a fixed export rate set this high (e.g. 1440). Default 90. |
 
 ### Cheap-rate charging
 
@@ -272,7 +273,7 @@ Octopus Agile prices are typically cheapest between 00:00–06:00 and most expen
 The switch is only created when a price entity is configured. Go to **Configure** and pick a price sensor.
 
 **Mode never activates even though price is correct**
-Check the **Tariff Price Quality** sensor. If it shows `unavailable`, the price data is not being received by HA — fix the price integration first. If it shows `stale` for the export side and your export rate is fixed, update to 2.0.0-beta.2 or later, or raise *Price data max age* (e.g. to 1440).
+Check the **Tariff Price Quality** sensor. If it shows `unavailable`, the price data is not being received by HA — fix the price integration first. If it shows `stale`, update to 2.0.0-beta.7 or later, where the age check is off unless you turn it on, or raise *Price data max age* (e.g. to 1440).
 
 **Tariff Manager kicks in but the battery doesn't charge from the grid**
 Tariff Manager only changes the current. The active timer slot must also have **Grid Charge** ticked, or use the Virtual Slot Scheduler. See the note at the top of this page.
