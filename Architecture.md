@@ -107,7 +107,7 @@ The Sunsynk API uses a two-step authentication flow:
 
 `async_get_plant_info` (`GET /api/v1/plant/{plantId}`, requires a `lan` query param the API otherwise rejects with a 400) is fetched separately, once `inverter.plant.id` is known — see `_async_update_data()` below.
 
-Writing a setting: `POST /api/v1/common/setting/{sn}/set` with the full settings-group payload — Sunsynk requires certain related keys to be written together or it treats the ones left out as blanked. See "Settings-group payload scoping" below for exactly which keys travel together and why that grouping is now *narrower* than "every setting page at once."
+Writing a setting: `POST /api/v1/common/setting/{sn}/set` with the full settings-group payload — Sunsynk requires certain related keys to be written together or it treats the ones left out as blanked. See "Settings-group payload scoping" below for exactly which keys travel together: since 2.0.0-beta.6, the whole portal page, as the portal sends it.
 
 ---
 
@@ -140,23 +140,32 @@ If a single serial's fetch fails, the coordinator keeps the previous data for th
 `async_write_setting(serial, key, value)`:
 1. Resolves the write target via `_resolve_parallel_write_target()` — see "Parallel/multi-inverter write redirect" below.
 2. Reads current settings from `coordinator.data` (falls back to a fresh API fetch if unavailable).
-3. Determines which setting group `key` belongs to and builds the payload from **only** that group's keys (plus the one being changed) — see "Settings-group payload scoping" below.
+3. Determines which portal page `key` belongs to and builds the payload from that page's keys (plus the one being changed) — see "Settings-group payload scoping" below.
 4. Writes the payload to the API, updates `coordinator.data` immediately (not waiting on the debounced refresh — see the regression test docstring at the top of `tests/test_coordinator.py`), then calls `_async_verify_write()`.
 5. `_async_verify_write()` waits `_VERIFY_WRITE_DELAY_SECONDS` (2s — some accounts relay writes asynchronously and need time to actually propagate), re-reads the setting, and raises/clears a `setting_write_mismatch_{serial}_{key}` Repair via `homeassistant.helpers.issue_registry` on a genuine mismatch. Comparison (`_values_match()`) tolerates the API's own quirks: booleans echoed as `"true"`/`"false"` against the `1`/`0` sent, numbers with inconsistent string formatting.
 6. Calls `async_request_refresh()`.
 
 #### Settings-group payload scoping
 
-Three tiers, checked in this order, each key falling through to the next if it doesn't match:
+*Since 2.0.0-beta.6.* The Sunsynk cloud API is unofficial and undocumented. The groups below follow what the Sunsynk portal itself sends, cross-checked against two independent open-source clients: the openHAB Sunsynk binding (`SettingsCommand.java`) and the solarsynkv3 add-on (`settingsmanager.py`). Both build each write from the inverter's current settings and send the whole page.
 
-| Tier | Constant | Scope |
-|---|---|---|
-| 1 | `BATTERY_SETTING_KEYS` (`const.py`) | ~30 battery-related keys, all written together |
-| 2 | `SLOT_SETTING_KEY_GROUPS[n]` (`const.py`) | Each System Mode Timer slot's own 6 fields (`time{n}on`, `cap{n}`, `sellTime{n}Pac`, `sellTime{n}`, `sellTime{n}on`, `sellTime{n}Volt`) — grouped **only with each other**, never with another slot or with tier 3's global keys |
-| 3 | `SYSTEM_MODE_SETTING_KEYS` (`const.py`) | Non-slot System Mode Timer settings: `solarSell`, `pvMaxLimit`, `sysWorkMode`, weekday on-flags, generator timer on-flags, etc. |
-| (fallback) | — | Any key matching none of the above is written alone |
+| Group | Constant (`const.py`) | Fields | Sent when you change |
+|---|---|---|---|
+| **System Mode page** | `SYSTEM_MODE_PAYLOAD_KEYS` | Everything on the portal's System Mode page, 52 fields plus `sellTime{n}on` where the inverter reports it: `safetyType`, `battMode`, `solarSell`, `pvMaxLimit`, `energyMode`, `peakAndVallery`, `sysWorkMode`, `zeroExportPower`, `solarMaxSellPower`, the seven weekday flags, and for each of the six slots `time{n}on`, `genTime{n}on`, `sellTime{n}`, `cap{n}`, `sellTime{n}Pac`, `sellTime{n}Volt` | any of those fields |
+| **Battery page** | `BATTERY_SETTING_KEYS` | battery and generator-charge settings, plus `chargeCurrent`, `dischargeCurrent`, `chargeVolt`, `dischargeVolt` | any of those fields |
+| (none) | — | `allowRemoteControl`, `gridAlwaysOn`, `genOnCap`, `genOffCap` | that field alone |
 
-Tier 2 used to be folded into tier 3 as one 36-key group covering every slot at once. A parallel-inverter reporter's screen visibly flickered from resending far more than necessary on every single-field write, and — more importantly — it silently reintroduced a stale, untouched slot's own start time into every write, corrupting a targeted slot's *derived* end time (Sunsynk computes a slot's end from the next slot's start; see [Virtual-Slot-Scheduler](Virtual-Slot-Scheduler#slot-2s-borrowed-role-since-196)). Narrowed to per-slot groups in 1.9.5 ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)).
+Rules:
+- **Never mix the two pages in one request.** The solarsynkv3 documentation states it explicitly, and the coordinator splits a coalesced batch per group.
+- **Fields you didn't change are sent exactly as the inverter last reported them** (e.g. `"true"`, `"17:00"`), after a safety check. Only the changed fields are normalised.
+- **Unconfirmed writes are held** over polls until the inverter confirms them (up to 60 s), so the full page never sends back an old value of a field you just changed.
+
+History:
+- **1.9.5** narrowed a slot change to that slot's own fields, because on a parallel system a full page kept resending a stale start time from another slot, and the extra writes visibly desynced master and slave ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)).
+- Several single Deye inverters then acknowledged Grid Charge slot changes but never applied them ([#26](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/26), [#31](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/31), [#32](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/32)). Adding just the slot's `genTime{n}on` (beta.5) didn't help.
+- **2.0.0-beta.6** went back to the full page. Both #21 causes are now fixed at the source: unconfirmed values are held, so stale siblings are never resent, and parallel groups are recognised, so only the master is written. The Virtual Slot Scheduler also sends its slot 1, slot 6 and slot 2 changes as one request.
+
+Open questions: we have no reference for which page `chargeCurrent`/`dischargeCurrent`/`chargeVolt`/`dischargeVolt` and the four ungrouped fields belong to. Neither reference client writes them. A debug log (`custom_components.sunsynk: debug`) shows exactly which fields each write sent.
 
 #### Parallel/multi-inverter write redirect
 
@@ -267,5 +276,5 @@ No other changes are needed. The sensor is automatically picked up by `ALL_STATI
 
 1. Add a `NumberEntityDescription` or `SwitchEntityDescription` to `number.py` or `switch.py`
 2. Set the `setting_key` to match the exact Sunsynk API setting field name — **verify it against a real settings dump if at all possible**, not just naming convention. `sellTime{n}En` looked like a reasonable guess and doesn't exist; the real field, `sellTime{n}on`, only surfaced from a reporter's own raw API dump (#21/1.9.4).
-3. If the setting needs other fields sent alongside it in the same write (Sunsynk blanks anything left out of certain payloads), add its key to the right group in `const.py`: `BATTERY_SETTING_KEYS`, a per-slot entry in `SLOT_SETTING_KEY_GROUPS` (only for a *new* physical System Mode Timer slot field), or `SYSTEM_MODE_SETTING_KEYS` for a non-slot System Mode Timer setting. **Keep slot-indexed keys out of `SYSTEM_MODE_SETTING_KEYS`** — see "Settings-group payload scoping" above for why that group was deliberately narrowed in 1.9.5.
+3. If the setting belongs to a portal page, add its key to that page's group in `const.py`: `BATTERY_SETTING_KEYS`, or for the System Mode page `SYSTEM_MODE_SETTING_KEYS` (global) or `SLOT_SETTING_KEY_GROUPS` (a new per-slot field). Both System Mode constants end up in the one `SYSTEM_MODE_PAYLOAD_KEYS` set that's written as a whole. See "Settings-group payload scoping" above.
 4. If unsure whether grouping is even needed, don't guess — a key with no group (the fallback in `async_write_setting()`) is written alone, which is exactly what caused the #21 sell-permission bug when it turned out grouping *was* required. When in doubt, test against real hardware or ask a reporter with the relevant setup to confirm.
