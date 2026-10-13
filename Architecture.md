@@ -155,7 +155,11 @@ If a single serial's fetch fails, the coordinator keeps the previous data for th
 | **Battery page** | `BATTERY_SETTING_KEYS` | battery and generator-charge settings, plus `chargeCurrent`, `dischargeCurrent`, `chargeVolt`, `dischargeVolt` | any of those fields |
 | (none) | — | `allowRemoteControl`, `gridAlwaysOn`, `genOnCap`, `genOffCap` | that field alone |
 
-Rules:
+Rules (the first three confirmed on a live inverter by [Predbat](https://github.com/springfall2008/batpred), `apps/predbat/sunsynk_const.py`):
+- **Send exactly the System Mode group.** Posting the full ~350-field settings object is accepted and silently ignored.
+- **Every slot's sell flag must be in the request.** If it's missing, the API drops `time{n}on` and keeps the rest. The flag is `sellTime{n}En` (`"0"`/`"1"`) on Deye inverters and `sellTime{n}on` on some Sunsynk models; send only the one the inverter reports. (1.9.4 renamed it to `sellTime{n}on`, which broke Grid Charge switches on Deye: #26, #31, #32, #33.)
+- **Send each value in the form the inverter reports it.** A flag sent as `1` or a bare JSON boolean when the read-back says `"true"` is silently dropped. Deye reports everything as text (`"true"`, `"10"`, `"17:00"`); some Sunsynk models report real booleans and numbers. `SunsynkCoordinator._as_reported()` encodes changed values to match.
+- **Never write `time{n}On`** (capital O). It's derived by the server.
 - **Never mix the two pages in one request.** The solarsynkv3 documentation states it explicitly, and the coordinator splits a coalesced batch per group.
 - **Fields you didn't change are sent exactly as the inverter last reported them** (e.g. `"true"`, `"17:00"`), after a safety check. Only the changed fields are normalised.
 - **Unconfirmed writes are held** over polls until the inverter confirms them (up to 60 s), so the full page never sends back an old value of a field you just changed.
