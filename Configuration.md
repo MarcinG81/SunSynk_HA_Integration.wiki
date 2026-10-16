@@ -65,6 +65,7 @@ You can change:
 - **Solar Forecast** fields — enable or disable predicted yield sensors (see [Solar Forecast](Solar-Forecast))
 - **Tariff Manager** fields — configure automatic charging/discharging based on electricity price (see [Tariff Manager](Tariff-Manager))
 - **Maximum export power, whole system (W)** — see [below](#maximum-export-power)
+- **Test mode** for Tariff Manager — *since 2.0.0-beta.14*, see [Tariff Manager](Tariff-Manager#test-mode)
 
 Saving options triggers a **full reload** of the integration (all entities briefly become unavailable during reload).
 
@@ -92,6 +93,8 @@ It covers those actions only. The integration's number, switch and text entities
   - Tariff Manager with the Virtual Slot Scheduler off, which only changes currents.
 - **Idle and charge slots are never capped by it.** Their power is also what the battery may supply to the house, so capping them would push the house onto the grid.
 - A slot's power is everything the inverter puts out, house plus export, so actual export is this figure minus what the house is using.
+
+*Since 2.0.0-beta.14*, the field's description in Configure shows how the saved value splits, e.g. "2 inverter(s) per group, so the saved value is 5500 W per inverter" (a form can't recalculate while you type), and the **Export Power Limit** sensor shows the limit and the inverters' own totals.
 
 Leave it blank for no limit here. **It doesn't replace your installation's export limitation:** an export limit you are required to keep must be enforced by the inverter itself (e.g. a CT and its export limit settings).
 

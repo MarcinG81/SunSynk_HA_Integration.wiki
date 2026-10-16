@@ -169,6 +169,12 @@ Every inverter in a parallel group applies the same per-inverter current to one 
 
 ---
 
+## Test mode
+
+*Since 2.0.0-beta.14.* Tick **Test mode: decide but don't change the inverter** in Configure. Tariff Manager then decides exactly as usual, and you can see it in **Tariff Mode** (including the `decisions` attribute), its notifications (titled "[Test mode] …") and the log ("Tariff (test mode) [serial]: would set …"), but it sends nothing to the inverter, and the Virtual Slot Scheduler ignores its decisions. Use it to check what your thresholds would do before letting them act on the battery. Suggested by pay4property ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)).
+
+---
+
 ## Adjusting thresholds from the UI
 
 All Tariff Manager thresholds, currents and SOC limits are exposed as **Number entities** in the **Config** entity category. You can change them directly from:
@@ -257,7 +263,7 @@ A persistent notification is created in HA on every state transition:
 | Manager disabled | Tariff Manager disabled |
 | Bad price quality stops a mode | Tariff: stopped — price data quality issue |
 
-All notifications use the ID `sunsynk_tariff` so they replace each other rather than stacking.
+All notifications use the ID `sunsynk_tariff` so they replace each other rather than stacking. In [test mode](#test-mode) their titles start with "[Test mode]".
 
 ---
 
@@ -293,7 +299,7 @@ Until native time-slot switching is added to the Tariff Manager, tariff-only gri
 
 On its own, Tariff Manager never touches a slot's sell power: how much is exported is still decided by your timer slots and the inverter's limits.
 
-With the Virtual Slot Scheduler on, a price-driven discharge is written as a selling slot. Its sell power is:
+With the Virtual Slot Scheduler on, a price-driven discharge is written as a selling slot. *Since 2.0.0-beta.14*, if you have no virtual slots defined, your own timer is put back exactly as it was when the decision ends — see [Virtual Slot Scheduler: nothing to do](Virtual-Slot-Scheduler#nothing-to-do-your-own-timer-stays). Its sell power is:
 - each inverter's share of [Maximum export power](Configuration#maximum-export-power) if you set one (*since 2.0.0-beta.13*), e.g. 5500 W each for 11000 W on a parallel pair;
 - otherwise the inverter's rated power.
 

@@ -32,6 +32,7 @@
 - **No window left running after it ends** (*2.0.0-beta.12*). Between windows the idle period used to be planned from 00:00, so once a window had ended the next one was already armed and took over, e.g. a 10:00–12:00 discharge still in force at 13:00. The idle period now starts when the last window ended, and a window more than a day away is only armed the day before. See [What's coming up next](#resolving-what-should-be-active-on-every-tick).
 - **Window currents within the battery's limit** (*2.0.0-beta.12*). A window's current is lowered to the battery BMS limit shared between a parallel group's inverters, and `set_virtual_slot` refuses one above the inverter's Max A — see [Tariff Manager: Current limits](Tariff-Manager#current-limits).
 - **Sell power within what may be exported** (*2.0.0-beta.13*). A discharge window never sells more than the inverter's rated power, or its share of [Maximum export power](Configuration#maximum-export-power). `set_virtual_slot` refuses a sell power above that, and says which limit applies.
+- **Your own timer stays when there's nothing to do** (*2.0.0-beta.14*) — see [below](#nothing-to-do-your-own-timer-stays).
 - **The window's own current comes back after a price override** (*2.0.0-beta.12*), and a failed restore of the normal currents when switching off is kept and retried, also across restarts.
 
 ## The problem this solves
@@ -143,6 +144,17 @@ Priority order, highest first:
    `priority` number always wins, e.g. `priority: 2` beats `priority: 1`
 3. **Idle** — nothing scheduled; normal charge/discharge currents are
    restored if configured
+
+### Nothing to do: your own timer stays
+
+*Since 2.0.0-beta.14.* With the scheduler on but **no enabled virtual slot and no Tariff Manager decision**, it doesn't touch the timer at all: your own System Mode timer stays in force.
+
+- **It takes slots 1 and 6 only when there is something to drive**: a window you add, or a Tariff Manager charge or discharge.
+- **When that ends and there's nothing left to do, it puts your own timer back exactly as it was**, so you can use Tariff Manager with the scheduler on and no virtual slots, and never find your schedule changed afterwards. Suggested by pay4property ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)).
+- **While it waits, it keeps track of your timer.** A change you make in the Sunsynk app is what comes back after the next decision. Settings from a failed refresh are never taken as yours.
+- **It never takes over without a capture of your timer.** Turned on before the first poll, it waits until it has your settings (never from a failed refresh), so there is always something to put back.
+- **Removing or disabling your last window** puts your timer back and, if the window had its own current, the normal charge and discharge currents too.
+- **After a restart** with a capture from before, your timer is put back first, since the inverter may still hold the scheduler's layout. A failed put-back is retried on every refresh.
 
 ### Slot 2's borrowed role (since 1.9.6)
 
@@ -267,8 +279,10 @@ Removes a previously defined slot.
 ### Virtual Slot Scheduler `switch`
 
 - Starts **OFF**
-- Turning **ON** disables physical slots 2-5 and immediately computes
-  slots 1 & 6 from the current virtual schedule
+- Turning **ON** captures your current timer settings. *Since
+  2.0.0-beta.14* it only takes over (turning physical slots 2-5 off and
+  computing slots 1 & 6) once there is a window or a Tariff Manager decision
+  to drive; before that, it turned slots 2-5 off and took 1 & 6 straight away
 - Turning **OFF** puts back the exact timer settings captured before the
   scheduler took ownership, and restores the normal charge and discharge
   currents. Virtual slot definitions themselves are kept. A restore that
@@ -285,6 +299,13 @@ Removes a previously defined slot.
     active
   - `next_boundary` — ISO timestamp of the next transition
   - `virtual_slots` — full list of defined slots
+
+### Export Power Limit `sensor` (diagnostic)
+
+*Since 2.0.0-beta.14.* One per scheduler.
+
+- **State:** your [Maximum export power](Configuration#maximum-export-power), in W (unknown if none is set)
+- **Attributes:** `inverters` (in the group), `limit_per_inverter`, `rated_power_per_inverter`, `rated_power_total`, `max_sell_power_per_inverter`, `max_sell_power_total`, and `max_sell_power_above_limit`, which flags an inverter Max Sell Power that, added up across the group, allows more than your limit. That matters because solar export follows Max Sell Power, not this limit
 
 ## Write verification (fail-safe, since 1.9.0)
 

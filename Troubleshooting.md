@@ -19,6 +19,10 @@ Then restart HA and reproduce the problem. Disable debug logging again afterward
 
 ---
 
+### What to look for (since 2.0.0-beta.14)
+
+With debug logging on, every settings write shows up as `Writing to inverter <serial>: {changed values} (N fields in the request)`, and a parallel slave's write as `Write for parallel slave <slave> goes to its master <master>`. A failed write is a warning naming the settings. Tariff Manager logs the current it actually set (`Tariff [<serial>]: charging at 96 A`), and the Virtual Slot Scheduler logs when it takes the timer over, when it hands it back, and each change of what's in force (`Virtual slots [<serial>]: now virtual_slot:1 (discharge) on timer slot 6, next change …`).
+
 ## HA Repairs
 
 The integration raises issues automatically in the HA **Repair** dashboard (**Settings → System → Repairs**):

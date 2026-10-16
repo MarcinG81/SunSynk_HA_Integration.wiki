@@ -353,6 +353,7 @@ Always created (works standalone without a price sensor configured). Entities ar
 
 | Entity ID | Friendly Name | States | Notes |
 |---|---|---|---|
+| `sensor.{prefix}_export_power_limit` | Export Power Limit | W | *Since 2.0.0-beta.14.* Your Maximum export power; attributes per inverter and added up across the group, including Max Sell Power — see [Virtual Slot Scheduler](Virtual-Slot-Scheduler#export-power-limit-sensor-diagnostic) |
 | `sensor.{prefix}_virtual_slot_scheduler` | Virtual Slot Scheduler | `disabled` · `none` · `price_override` · `virtual_slot:<id>` | Attributes: `current_physical_slot` (1 or 6), `next_boundary` (ISO timestamp), `virtual_slots` (full list of defined slots) |
 
 Virtual slots themselves are not exposed as Number/Text entities — there can be up to 10 of them, so they're managed through the `sunsynk.set_virtual_slot` / `sunsynk.clear_virtual_slot` services instead (both render full forms in Developer Tools → Actions).
