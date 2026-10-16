@@ -304,6 +304,8 @@ Removes a previously defined slot.
 
 *Since 2.0.0-beta.14.* One per scheduler.
 
+![Export Power Limit in Developer Tools: 11000 W, 5500 W per inverter, Max Sell Power 24000 W in total](images/export-power-limit-sensor.png)
+
 - **State:** your [Maximum export power](Configuration#maximum-export-power), in W (unknown if none is set)
 - **Attributes:** `inverters` (in the group), `limit_per_inverter`, `rated_power_per_inverter`, `rated_power_total`, `max_sell_power_per_inverter`, `max_sell_power_total`, and `max_sell_power_above_limit`, which flags an inverter Max Sell Power that, added up across the group, allows more than your limit. That matters because solar export follows Max Sell Power, not this limit
 

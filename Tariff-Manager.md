@@ -87,6 +87,8 @@ Any HA entity with a numeric state works:
 
 ### Shared
 
+![Configure: Tariff Manager fields](images/configure-tariff.png)
+
 | Field | Description |
 |---|---|
 | **Import/Buy Price Sensor** | Pick any HA sensor or input_number. Leave blank to disable the Tariff Manager entirely. Drives cheap-rate charging. |
@@ -138,6 +140,8 @@ Both fields must be filled together; leave both blank for always-on.
 **Two limits, the lower one counts:**
 - the inverter's own battery limit, its **Max A** charge or discharge setting (`batteryMaxCurrentCharge` / `batteryMaxCurrentDischarge`);
 - the limit the lithium battery's **BMS** reports.
+
+![Configure refusing 300 A: "Too high: your system discharges the battery at no more than 240 A (inverter 240 A)"](images/configure-too-high.png)
 
 **Configure** refuses a Tariff Manager current above the lower of the two and shows the maximum, e.g. *"Too high: your system discharges the battery at no more than 240 A (inverter 240 A)"*. The `force_charge`, `force_discharge` and `set_virtual_slot` actions refuse it the same way. A limit the inverter doesn't report, or reports as an implausible value, is never used to refuse anything.
 

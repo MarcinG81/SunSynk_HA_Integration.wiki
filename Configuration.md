@@ -56,6 +56,10 @@ To change settings after initial setup:
 
 **Settings → Devices & Services → Sunsynk → Configure**
 
+*Screenshots are from a demo parallel pair, not a real installation.*
+
+![Configure: account, serials, dashboard and admin-only options](images/configure-general.png)
+
 You can change:
 - **API Server, Email, Password** — since v1.6.17 (see [below](#updating-your-login-credentials))
 - **Inverter Serial Number(s)** — add or remove inverters
@@ -95,6 +99,8 @@ It covers those actions only. The integration's number, switch and text entities
 - A slot's power is everything the inverter puts out, house plus export, so actual export is this figure minus what the house is using.
 
 *Since 2.0.0-beta.14*, the field's description in Configure shows how the saved value splits, e.g. "2 inverter(s) per group, so the saved value is 5500 W per inverter" (a form can't recalculate while you type), and the **Export Power Limit** sensor shows the limit and the inverters' own totals.
+
+![Configure: Maximum export power with its split per inverter, and test mode](images/configure-export-test-mode.png)
 
 Leave it blank for no limit here. **It doesn't replace your installation's export limitation:** an export limit you are required to keep must be enforced by the inverter itself (e.g. a CT and its export limit settings).
 

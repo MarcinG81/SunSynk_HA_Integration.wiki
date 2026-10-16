@@ -35,6 +35,10 @@ While the option is on, the dashboard is regenerated every time the integration 
 
 ### Overview
 
+*Screenshots are from a demo parallel pair, not a real installation.*
+
+![Overview: power flow, battery, solar, grid, today's energy and Tariff Manager](images/dashboard-overview.png)
+
 The main view. Uses `type: panel` for a full-width layout. Contains (top to bottom):
 
 **Sunsynk Power Flow Card** — live animated power flow diagram showing:
@@ -82,6 +86,8 @@ All writable entities grouped logically:
 
 *Since v1.6.6.* Dedicated view for the [Tariff Manager](Tariff-Manager). Always present in the sidebar — if no **Import/Buy Price Sensor** is configured yet, it shows a markdown card linking directly to the integration's settings instead of empty cards.
 
+![Tariff tab](images/dashboard-tariff.png)
+
 When a price sensor is configured, it contains:
 - **Tariff Manager** — enable switch, current mode, price quality
 - **Cheap-rate Charging** — threshold, charge current, normal current, target SOC (Number entities, editable inline)
@@ -92,7 +98,11 @@ The Price Quality entity's icon/state reflects both sensors when an [Export/Sell
 
 ### Virtual Slots
 
-*Since v1.7.0.* Only shown once the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) is configured. Contains:
+*Since v1.7.0.* Only shown once the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) is configured.
+
+![Virtual Slots tab during a Tariff Manager discharge](images/dashboard-virtual-slots.png)
+
+Contains:
 - **Virtual Slot Scheduler** — enable switch, current active source (`price_override` / `virtual_slot:<id>` / `none`), which physical slot (1 or 6) is presently active, and when the next transition happens
 - **Configured Virtual Slots** — a live table (rendered from the diagnostic sensor's `virtual_slots` attribute) of every slot you've defined: start/end, mode, current, target SOC, priority, enabled
 - **Add / remove a slot** — links into Developer Tools → Actions for `sunsynk.set_virtual_slot` / `sunsynk.clear_virtual_slot`, which render full forms thanks to the selectors defined in `services.yaml`. Home Assistant may open the action you used last instead of the one in the link, so check which action is selected at the top before running it.
