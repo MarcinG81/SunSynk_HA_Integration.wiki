@@ -38,6 +38,18 @@ Each serial creates a separate **device** in Home Assistant. All devices share t
 
 ---
 
+## Parallel (master/slave) systems
+
+Add **every** inverter of a parallel group, master and slaves, in the serial field. The integration reads each inverter's parallel role from its settings (`parallel`, and `equipMode` 1 = master, 0 = slave) and:
+
+- **Sends every setting change to the group's master.** A slave copies the master's settings and reverts any change made to it directly, so writing to it is pointless. An action called with a slave's serial goes to its master, and the slave shares the master's virtual slot schedule.
+- **Never mixes up installations.** *Since 2.0.0-beta.12:* with more than one parallel group in one integration entry, a slave is only routed to a master on its own plant. If it can't tell which master is the slave's, it doesn't redirect at all.
+- **Counts the whole group for limits.** Each inverter applies the same per-inverter current and sell power on its own, so a pair at 240 A draws 480 A from a shared battery, and a pair selling 12000 W each can put out 24 kW. Battery and export limits are shared between the inverters — see [Tariff Manager](Tariff-Manager#current-limits) and [Maximum export power](#maximum-export-power) below.
+
+If an inverter's role can't be read (e.g. a bad poll), nothing is redirected or dropped until it can.
+
+---
+
 ## Options (after setup)
 
 To change settings after initial setup:
@@ -48,10 +60,40 @@ You can change:
 - **API Server, Email, Password** — since v1.6.17 (see [below](#updating-your-login-credentials))
 - **Inverter Serial Number(s)** — add or remove inverters
 - **Refresh Interval** — adjust polling frequency
+- **Create and maintain Sunsynk dashboard** — off by default since 2.0 (see [Dashboard](Dashboard))
+- **Allow only administrators to use control actions** — see [below](#admin-only-control)
 - **Solar Forecast** fields — enable or disable predicted yield sensors (see [Solar Forecast](Solar-Forecast))
 - **Tariff Manager** fields — configure automatic charging/discharging based on electricity price (see [Tariff Manager](Tariff-Manager))
+- **Maximum export power, whole system (W)** — see [below](#maximum-export-power)
 
 Saving options triggers a **full reload** of the integration (all entities briefly become unavailable during reload).
+
+A field you clear stays cleared when you save (*fixed in 2.0.0-beta.9 and 1.9.12*; before that a cleared Tariff Manager field came straight back).
+
+---
+
+## Admin-only control
+
+*Since 2.0.0-beta.11.* Off by default. When ticked, the control actions `sunsynk.force_charge`, `sunsynk.force_discharge`, `sunsynk.set_work_mode`, `sunsynk.set_virtual_slot` and `sunsynk.clear_virtual_slot` can only be run by Home Assistant administrators. Automations and scripts are unaffected. Only administrators can open Configure, so only they can change this.
+
+It covers those actions only. The integration's number, switch and text entities follow Home Assistant's normal permissions.
+
+---
+
+## Maximum export power
+
+*Since 2.0.0-beta.13.* Optional. The most a **selling** time slot may put out, for the whole system, in W — e.g. your G99/G100 permitted export (11000 for 11 kW).
+
+- **Enter the total for the whole system.** In a parallel group it is shared between the inverters, because each one applies its slot's sell power on its own: 11000 W is 5500 W per inverter on a pair.
+- **What it limits:** the sell power of the time slots the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) writes, including a Tariff Manager discharge while the scheduler is on. A virtual discharge window set higher is lowered when it's written, and `sunsynk.set_virtual_slot` refuses one above the limit and says what the maximum is.
+- **What it doesn't limit:**
+  - **solar export** — surplus PV can still go to the grid up to the inverter's own **Max Sell Power** (`solarMaxSellPower`);
+  - timer slots you set yourself;
+  - Tariff Manager with the Virtual Slot Scheduler off, which only changes currents.
+- **Idle and charge slots are never capped by it.** Their power is also what the battery may supply to the house, so capping them would push the house onto the grid.
+- A slot's power is everything the inverter puts out, house plus export, so actual export is this figure minus what the house is using.
+
+Leave it blank for no limit here. **It doesn't replace your installation's export limitation:** an export limit you are required to keep must be enforced by the inverter itself (e.g. a CT and its export limit settings).
 
 ---
 
@@ -90,4 +132,4 @@ If you are unsure, check which URL the official app uses when you log in — the
 
 ## Authentication details
 
-The Sunsynk API uses **RSA-encrypted login** followed by an **OAuth2 bearer token**. The integration handles token caching and automatic refresh — you only need to enter your credentials once. Tokens are stored in memory and refreshed automatically when they expire; credentials are stored in the HA config entry (encrypted at rest by HA's credential store).
+The Sunsynk API uses **RSA-encrypted login** followed by an **OAuth2 bearer token**. The integration handles token caching and automatic refresh — you only need to enter your credentials once. Tokens are stored in memory and refreshed automatically when they expire. Your email and password are stored in the HA config entry, in Home Assistant's `.storage` folder. Home Assistant does **not** encrypt that file, so treat your HA configuration and its backups as containing your Sunsynk password. Diagnostics downloads redact the password, email and other personal details.

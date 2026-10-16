@@ -1,19 +1,33 @@
 # Dashboard
 
-The integration automatically creates a Lovelace dashboard when the config entry is set up. This page explains how it works, what it contains, and how to customise it.
+The integration can create and maintain a Lovelace dashboard for you. This page explains how to turn it on, what it contains, and how to customise it.
 
 ---
 
-## How the auto-generated dashboard works
+## Turning it on (off by default since 2.0)
 
-When the integration sets up, it:
+*Since 2.0.0-beta.1* the generated dashboard is **opt-in**. The integration does not create or change any Lovelace dashboard, or register the Power Flow Card as a Lovelace resource, unless you ask it to:
+
+1. **Settings → Devices & Services → Sunsynk → Configure**
+2. Tick **Create and maintain Sunsynk dashboard**
+3. Submit. The integration reloads and creates the dashboard.
+
+Why it's off by default: keeping the dashboard up to date means writing Home Assistant's own Lovelace storage on every start and reload, and any change you make to the generated dashboard is overwritten. That shouldn't happen without you choosing it.
+
+**Upgrading from 1.9.x:** a dashboard the integration created before stays where it is, but is no longer updated until you tick the option.
+
+---
+
+## How the generated dashboard works
+
+When the option is on and the integration sets up, it:
 
 1. Reads the inverter alias from the API to build a human-readable dashboard title
 2. Looks up all registered entity IDs from the HA entity registry (so entity IDs are always correct, even if they differ from the expected default)
 3. Creates or updates a Lovelace storage dashboard at a fixed URL path tied to your config entry
 4. Registers it in the HA sidebar under "Solar {alias}"
 
-The dashboard is regenerated every time the integration is reloaded. If you make manual changes to the dashboard through the UI, they will be **overwritten on next reload**. See [Customisation](#customisation) below for how to work around this.
+While the option is on, the dashboard is regenerated every time the integration is reloaded. If you make manual changes to the dashboard through the UI, they will be **overwritten on next reload**. See [Customisation](#customisation) below for how to work around this.
 
 ---
 
@@ -43,9 +57,6 @@ The main view. Uses `type: panel` for a full-width layout. Contains (top to bott
 **Tariff Manager** (only shown if Tariff Manager is configured):
 - Compact entities card with the enable switch and current mode — see the dedicated **Tariff** view below for full controls and history
 
-**Forecast Export Guard** *(test branch, unreleased)* (only shown if configured):
-- Compact entities card with the enable switch and current mode — see the **Settings** view for the full card with thresholds
-
 **Today's Energy** — six-entity glance card:
 - PV generated, load consumed, battery charged, battery discharged, grid import, grid export
 
@@ -66,7 +77,6 @@ All writable entities grouped logically:
 - **Time Slots** — 6 slots with start time, SOC limit, slot power, grid charge enable switch and sell-time enable switch
 - **Active Days** — enable/disable sell schedule per day of week
 - **Generator** — start/on/off thresholds, charge enable, time slot enables
-- **Forecast Export Guard** *(test branch, unreleased)* — enable switch, mode, forecast/threshold attributes, margin and sunrise-offset numbers. Only shown when configured — see [Forecast Export Guard](Forecast-Export-Guard)
 
 ### Tariff
 
@@ -85,7 +95,7 @@ The Price Quality entity's icon/state reflects both sensors when an [Export/Sell
 *Since v1.7.0.* Only shown once the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) is configured. Contains:
 - **Virtual Slot Scheduler** — enable switch, current active source (`price_override` / `virtual_slot:<id>` / `none`), which physical slot (1 or 6) is presently active, and when the next transition happens
 - **Configured Virtual Slots** — a live table (rendered from the diagnostic sensor's `virtual_slots` attribute) of every slot you've defined: start/end, mode, current, target SOC, priority, enabled
-- **Add / remove a slot** — deep links straight into Developer Tools → Actions for `sunsynk.set_virtual_slot` / `sunsynk.clear_virtual_slot`, which already render full forms thanks to the selectors defined in `services.yaml` — no custom card needed
+- **Add / remove a slot** — links into Developer Tools → Actions for `sunsynk.set_virtual_slot` / `sunsynk.clear_virtual_slot`, which render full forms thanks to the selectors defined in `services.yaml`. Home Assistant may open the action you used last instead of the one in the link, so check which action is selected at the top before running it.
 
 ### Diagnostics
 
@@ -101,7 +111,7 @@ Detailed read-only data for troubleshooting:
 
 ## Sunsynk Power Flow Card
 
-The Power Flow Card is **bundled with this integration** — you do not need to install it separately from HACS. It is served at `/sunsynk/sunsynk-power-flow-card.js` and registered as a frontend resource automatically on startup.
+The Power Flow Card is **bundled with this integration** — you do not need to install it separately from HACS. It is always served at `/sunsynk/sunsynk-power-flow-card.js`. With the dashboard option on, it is also registered as a Lovelace resource automatically. With it off, add `/sunsynk/sunsynk-power-flow-card.js` yourself as a JavaScript module resource (**Settings → Dashboards → ⋮ → Resources**) if you want to use the card on your own dashboards.
 
 The card version bundled is **v7.3.3 by slipx06**. See the [original project](https://github.com/slipx06/sunsynk-power-flow-card) for full documentation on all card options.
 
@@ -111,7 +121,7 @@ The card version bundled is **v7.3.3 by slipx06**. See the [original project](ht
 
 ## Customisation
 
-Because the auto-generated dashboard is overwritten on each reload, the recommended approach for customisation is to **create a separate dashboard** and copy the cards you want to modify.
+Because the generated dashboard is overwritten on each reload while the option is on, the recommended approach for customisation is to **create a separate dashboard** and copy the cards you want to modify.
 
 ### Option A — Create a personal copy (recommended)
 
@@ -130,9 +140,9 @@ The repository includes a dashboard template at `dashboards/sunsynk-dashboard.ya
 2. Open it in a text editor and replace every occurrence of `INVERTER` with your entity prefix (e.g. `my_sunsynk`)
 3. Import into a new HA dashboard via Raw Configuration Editor
 
-### Option C — Disable auto-dashboard
+### Option C — Turn the generated dashboard off
 
-If you don't want the integration to manage a dashboard at all, you can remove the auto-generated one and ignore it. The integration will try to create/update it on each reload but failures are logged as warnings and do not affect sensor functionality.
+Untick **Create and maintain Sunsynk dashboard** in Configure. The integration then leaves Lovelace alone. A dashboard it created earlier stays until you delete it in **Settings → Dashboards**, and is no longer updated.
 
 ---
 

@@ -25,6 +25,15 @@
 > holds. See "Known limitations" below for both.
 > Follow-up on [discussion #10](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/10) and [issue #11](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/11).
 
+### What changed in 2.0
+
+- **One schedule per inverter** (*2.0.0-beta.1*). Each independent inverter, or each parallel group's master, has its own scheduler, switch and up to 10 virtual slots. A parallel slave shares its master's. **Take a Home Assistant backup before upgrading from 1.9.x:** the old shared schedule is copied to each inverter and then removed.
+- **Timer writes the inverter actually applies** (*2.0.0-beta.8, 1.9.11*). Every change to the System Mode timer page sends the whole page in one request, with each slot's Sell flag under whichever name the inverter uses (`sellTime{n}on` on Sunsynk models, `sellTime{n}En` on Deye ones) and every value in the format the inverter reports it.
+- **No window left running after it ends** (*2.0.0-beta.12*). Between windows the idle period used to be planned from 00:00, so once a window had ended the next one was already armed and took over, e.g. a 10:00–12:00 discharge still in force at 13:00. The idle period now starts when the last window ended, and a window more than a day away is only armed the day before. See [What's coming up next](#resolving-what-should-be-active-on-every-tick).
+- **Window currents within the battery's limit** (*2.0.0-beta.12*). A window's current is lowered to the battery BMS limit shared between a parallel group's inverters, and `set_virtual_slot` refuses one above the inverter's Max A — see [Tariff Manager: Current limits](Tariff-Manager#current-limits).
+- **Sell power within what may be exported** (*2.0.0-beta.13*). A discharge window never sells more than the inverter's rated power, or its share of [Maximum export power](Configuration#maximum-export-power). `set_virtual_slot` refuses a sell power above that, and says which limit applies.
+- **The window's own current comes back after a price override** (*2.0.0-beta.12*), and a failed restore of the normal currents when switching off is kept and retried, also across restarts.
+
 ## The problem this solves
 
 The [Tariff Manager](Tariff-Manager) only ever changes the inverter's
@@ -79,6 +88,17 @@ change) the scheduler works out two things independently:
    answer could change: either the active window's own end, or the next
    enabled slot's start, whichever comes first.
 
+Two rules keep the timer in step with that answer (*since 2.0.0-beta.12*):
+
+- **An idle period starts when the last window ended**, not at 00:00. The
+  physical slot holding "now" runs from its own start to the other slot's
+  start, so it must start before now and after the previous day's
+  occurrence of the upcoming boundary.
+- **A boundary more than a day away isn't armed yet.** The timer repeats
+  every day, so a Monday-only window armed on Thursday would start on
+  Friday. Until it's less than a day away, both owned slots hold whatever
+  is in force now.
+
 These two answers — "active" and "upcoming" — are exactly the two things
 that need to live on physical hardware at once: one slot holding what
 should be happening *now*, one slot pre-armed with what should happen
@@ -109,6 +129,11 @@ schedule, and is applied **instantly** by patching whichever physical
 slot is currently active (cap / sell power / on-flag) without touching
 its start time — it doesn't need a breakpoint of its own, so there's no
 delay waiting for a slot boundary.
+
+A price-driven discharge sells at each inverter's share of [Maximum
+export power](Configuration#maximum-export-power) if one is set, otherwise
+at the inverter's rated power. The Tariff Manager owns the charge and
+discharge currents while it's active.
 
 Priority order, highest first:
 
@@ -185,15 +210,15 @@ same `slot_id` replaces that slot's definition.
 
 | Field | Required | Description |
 |---|---|---|
-| `serial` | yes | Target inverter serial |
+| `serial` | yes | Target inverter serial. A parallel slave's serial selects its master's schedule |
 | `slot_id` | yes | 1-10 |
 | `start` | yes | `HH:MM`, 24h |
 | `end` | yes | `HH:MM`. May be before `start` to wrap past midnight |
 | `mode` | yes | `charge` / `discharge` / `idle` |
 | `weekdays` | no | `mon`…`sun`, defaults to every day |
-| `current` | no | Amps — written to `chargeCurrent` (mode `charge`) or `dischargeCurrent` (mode `discharge`) while this slot is active and no price override is running |
+| `current` | no | Amps, per inverter — written to `chargeCurrent` (mode `charge`) or `dischargeCurrent` (mode `discharge`) while this slot is active and no price override is running. Refused above the inverter's Max A or its share of a fixed BMS limit; lowered when written if a parallel group would exceed what the BMS allows at that moment |
 | `target_soc` | no | %  — stop-charging SOC (mode `charge`) or stop-discharging/minimum SOC (mode `discharge`); written to the owned physical slot's capacity field |
-| `sell_power` | no | Watts — max export power while discharging, default 0 |
+| `sell_power` | no | Watts, per inverter — the slot's power while discharging, default 0. For mode `discharge` it is refused above the lower of the inverter's rated power and its share of Maximum export power, and the error says which applies, e.g. *"may sell at most 5500 W (inverter rated 12000 W, maximum export 11000 W shared by 2 inverters = 5500 W each)"*. A window saved earlier is lowered when it's written. Idle and charge windows aren't checked: they don't export |
 | `priority` | no | Higher number wins when two virtual slots' time windows overlap — e.g. `priority: 2` beats `priority: 1`. Default 0. |
 | `enabled` | no | Default `true` — set `false` to keep a definition without scheduling it |
 
@@ -244,8 +269,12 @@ Removes a previously defined slot.
 - Starts **OFF**
 - Turning **ON** disables physical slots 2-5 and immediately computes
   slots 1 & 6 from the current virtual schedule
-- Turning **OFF** disables both owned physical slots (`time1on` /
-  `time6on`); virtual slot definitions themselves are kept
+- Turning **OFF** puts back the exact timer settings captured before the
+  scheduler took ownership, and restores the normal charge and discharge
+  currents. Virtual slot definitions themselves are kept. A restore that
+  fails is retried on every refresh until it succeeds, also after a
+  restart
+- The on/off choice is kept across restarts
 
 ### Virtual Slot Scheduler `sensor` (diagnostic)
 
@@ -429,7 +458,9 @@ way yet — see "Known limitations" below.
   actually exist in the Sunsynk API, so the 1.9.1 fix silently did
   nothing. A reporter's own raw settings dump showed the real field is
   `sellTime{n}on`: `sellTime3on` was `true` for the one slot they'd
-  manually ticked "Sell" on via the inverter screen. 1.9.4 corrects the
+  manually ticked "Sell" on via the inverter screen. (Deye-built inverters
+  *do* call it `sellTime{n}En`; since 1.9.11 / 2.0.0-beta.8 the scheduler
+  writes whichever name the inverter reports.) 1.9.4 corrects the
   field name, and also fixes the write-payload grouping so
   `sellTime{n}on` actually gets sent alongside its own slot's other
   fields instead of alone (a lone-field write was silently dropped by

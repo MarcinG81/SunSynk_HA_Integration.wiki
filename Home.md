@@ -11,13 +11,12 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 | Page | Description |
 |---|---|
 | [Installation](Installation) | HACS and manual install steps |
-| [Configuration](Configuration) | Initial setup — API server, credentials, serials |
+| [Configuration](Configuration) | Initial setup, the Configure options, and parallel systems |
 | [Solar Forecast](Solar-Forecast) | Predicted PV yield, irradiance and weather sensors |
 | [Tariff Manager](Tariff-Manager) | Automatic battery charging & discharging based on electricity price |
 | [Virtual Slot Scheduler](Virtual-Slot-Scheduler) | Up to 10 HA-side charge/discharge windows resolved onto physical time slots 1 & 6 |
-| [Forecast Export Guard](Forecast-Export-Guard) *(test branch, unreleased)* | Holds back grid export when tomorrow's solar forecast won't refill the battery |
 | [Entities Reference](Entities-Reference) | Full list of sensors, numbers and switches |
-| [Dashboard](Dashboard) | Auto-generated Lovelace dashboard — how it works and how to customise |
+| [Dashboard](Dashboard) | Optional generated Lovelace dashboard — how to turn it on and customise it |
 | [Automations](Automations) | Ready-to-use automation examples |
 | [Troubleshooting](Troubleshooting) | Common problems and fixes |
 | [Architecture](Architecture) | Code structure, API details, developer notes |
@@ -30,11 +29,15 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 - **Entities per inverter:** ~60 sensors, ~30 numbers, ~25 switches, ~6 text entities
 - **Solar Forecast:** 7 additional sensors via [Open-Meteo](https://open-meteo.com) (free, no API key), including a self-calibrating monthly performance ratio learned from actual PV output
 - **Tariff Manager:** automatic charging/discharging based on any HA price sensor, with optional separate import/export price sensors for tariffs where the two aren't linked; all thresholds adjustable as Number entities
-- **Virtual Slot Scheduler:** up to 10 HA-side charge/discharge windows resolved onto physical time slots 1 & 6, with live Tariff Manager price overrides taking priority
+- **Virtual Slot Scheduler:** up to 10 HA-side charge/discharge windows per inverter (or parallel group), resolved onto physical time slots 1 & 6, with live Tariff Manager price overrides taking priority
+- **Parallel systems:** a parallel group's slave is recognised and every write goes to its master; currents and sell power are checked against what the group as a whole may draw from a shared battery or put on the grid
+- **Safety limits:** charge/discharge currents are checked against the inverter's own Max A and the battery's BMS limit, and an optional **Maximum export power** caps what scheduled selling slots may put out
+- **Admin-only control:** optionally allow only Home Assistant administrators to run the control actions
 - **Generator Power / Micro Inverter Power:** diagnostic sensors for anything wired into the generator port, shown only when the inverter reports one present
 - **HA Diagnostics:** download a full diagnostic snapshot from the integration page
 - **HA Repairs:** integration raises issues automatically on auth failure, inverter going offline, or a settings write that doesn't take on the inverter
 - **HA Services:** `force_charge`, `force_discharge`, `set_work_mode`, `set_virtual_slot`, `clear_virtual_slot` for use in automations
+- **Dashboard:** an optional generated Lovelace dashboard, off by default since 2.0 — turn it on in Configure
 - **Credentials:** API server, email and password can be updated any time from Configure — no need to delete and re-add the integration
 - **Translations:** UI available in English, Polish, German, French, Afrikaans, Russian, Spanish, Czech, Chinese (Simplified)
 - **HA version:** 2024.1 or newer

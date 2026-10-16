@@ -95,6 +95,14 @@ The integration requests a data refresh after each write. If the inverter reject
 - Some settings require related settings to be written together (e.g. battery settings are always written as a group — the integration handles this automatically, but make sure the current settings are readable)
 - Some settings only apply in certain work modes (e.g. time slot settings only matter when `sys_work_mode` is set to Time of Use)
 
+### Charge or discharge current snaps back to a strange value (e.g. 1040)
+
+With a lithium BMS connected, some inverters, e.g. a Deye parallel master, report the BMS's own limits in the `chargeCurrent` / `dischargeCurrent` fields and keep putting them back. A value you write is replaced on the next poll. The number isn't a setting anyone made: the limit that actually applies is the inverter's **Max A** (`batteryMaxCurrentCharge` / `batteryMaxCurrentDischarge`) and what the BMS allows. See [Tariff Manager: Current limits](Tariff-Manager#current-limits).
+
+### "Too high" when saving a current
+
+Configure and the actions refuse a charge or discharge current above the inverter's Max A or the battery's BMS limit, shared between a parallel group's inverters. A higher value would have no effect. Use the maximum the message shows.
+
 ### Number entity shows wrong range or unit
 
 The integration uses ranges from the API response. If your inverter firmware reports different min/max values, reload the integration after a successful data fetch.
@@ -105,7 +113,9 @@ The integration uses ranges from the API response. If your inverter firmware rep
 
 ### Dashboard not appearing in sidebar
 
-The auto-generated dashboard registration can fail if Lovelace's internal state is unusual. Check logs for `Sunsynk: dashboard` errors. Try reloading the integration. If it still doesn't appear, create the dashboard manually (see [Dashboard](Dashboard)).
+Since 2.0 the generated dashboard is **off by default**. Open **Configure**, tick **Create and maintain Sunsynk dashboard** and submit — see [Dashboard](Dashboard).
+
+If it's on and still missing, the registration can fail if Lovelace's internal state is unusual. Check logs for `Sunsynk: dashboard` errors. Try reloading the integration. If it still doesn't appear, create the dashboard manually (see [Dashboard](Dashboard)).
 
 ### Dashboard shows wrong entity IDs / entities missing
 
@@ -147,6 +157,10 @@ This is correct. Open-Meteo returns 0 W/m² for irradiance during nighttime hour
 ### One inverter works, another shows unavailable
 
 Each inverter is fetched independently. If one fails, the integration keeps the last known good data for that serial and logs an error. The working inverter continues updating normally. Check the failing inverter's serial number and its connectivity to the Sunsynk cloud.
+
+### A parallel slave's settings don't change
+
+That's expected: a slave copies its master's settings and reverts changes made to it directly. The integration sends every write for a slave to its master — make sure **both** serials are configured, so the master can be found. See [Configuration: Parallel systems](Configuration#parallel-masterslave-systems).
 
 ### Entities from two inverters are mixed up
 

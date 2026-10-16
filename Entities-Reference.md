@@ -251,7 +251,7 @@ Each of the 6 time slots has:
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
 | `switch.{prefix}_setting_time{N}on` | Grid Charge Slot N | |
-| `switch.{prefix}_setting_sell_time{N}_en` | Sell Time N Enabled | Sunsynk's per-slot "Sell" permission — required (alongside Solar Export) for battery discharge to actually reach the grid while System Work Mode is Zero-Export/Limited to Home. Writes the underlying `sellTime{N}on` API field *(corrected in 1.9.4 — 1.9.1 wrote a field name, `sellTime{N}En`, that doesn't actually exist)*; the entity's own name/ID keeps the `_en` suffix for compatibility. On slots 1 & 6, managed automatically by [Virtual Slot Scheduler](Virtual-Slot-Scheduler) once enabled; only matters as a manual switch for slots 2–5 or if you're not using VSS. |
+| `switch.{prefix}_setting_sell_time{N}_en` | Sell Time N Enabled | Sunsynk's per-slot "Sell" permission — required (alongside Solar Export) for battery discharge to actually reach the grid while System Work Mode is Zero-Export/Limited to Home. Writes whichever field the inverter reports: `sellTime{N}on` on Sunsynk models, `sellTime{N}En` on Deye-built ones *(both handled since 1.9.11 / 2.0.0-beta.8; before that only `sellTime{N}on` worked)*. The entity's own name/ID keeps the `_en` suffix for compatibility. On slots 1 & 6, managed automatically by [Virtual Slot Scheduler](Virtual-Slot-Scheduler) once enabled; only matters as a manual switch for slots 2–5 or if you're not using VSS. |
 
 ### Active Days
 
@@ -347,7 +347,7 @@ Always created (works standalone without a price sensor configured). Entities ar
 
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
-| `switch.{prefix}_virtual_slot_scheduler` | Virtual Slot Scheduler | Starts OFF — must be enabled manually. Turning it on takes ownership of physical time slots 1 & 6 |
+| `switch.{prefix}_virtual_slot_scheduler` | Virtual Slot Scheduler | One per independent inverter or parallel group (on the master's device) since 2.0. Starts OFF — must be enabled manually. Turning it on takes ownership of physical time slots 1 & 6 |
 
 ### Sensor (diagnostic)
 
@@ -378,33 +378,6 @@ Unlike every other entity in this integration, these read from and write to a **
 | Entity ID | Friendly Name | Range | Notes |
 |---|---|---|---|
 | `number.{prefix}_plant_manual_energy_price` | Manual Energy Price | 0–10, step 0.0001 | ⚠️ Writing this **replaces the plant's entire pricing configuration** on the Sunsynk portal with a single Constant Price entry covering the whole day. Any existing Time-of-Use or Live Price setup for that plant is overwritten. Currency and investment figures are read fresh and passed through unchanged. Only shows a value when the plant is already in Constant Price mode — otherwise reads as unknown until you set it. *Fixed in 1.9.1:* writing this used to fail outright with "Cannot read plant info" — the plant-info call was missing a required `lan` parameter ([#20](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/20)) |
-
----
-
-## Forecast Export Guard entities
-
-> **Test branch, not released yet.** Only created when [Solar Forecast](Solar-Forecast) is configured — needs tomorrow's kWh estimate to do anything.
-
-### Switch
-
-| Entity ID | Friendly Name | Notes |
-|---|---|---|
-| `switch.{prefix}_forecast_export_guard` | Forecast Export Guard | Starts OFF. Turning on evaluates immediately |
-
-### Number entities (Config)
-
-| Entity ID | Friendly Name | Range | Notes |
-|---|---|---|---|
-| `number.{prefix}_forecast_guard_margin` | Forecast Guard Margin | 50–200%, default 100 | Sell threshold = energy needed to refill the battery × margin/100 |
-| `number.{prefix}_forecast_guard_sunrise_offset` | Forecast Guard Sunrise Offset | 0–240 minutes, default 60 | How long before sunrise to evaluate |
-
-### Sensor (diagnostic)
-
-| Entity ID | States | Notes |
-|---|---|---|
-| `sensor.{prefix}_forecast_export_guard` | `disabled` / `no_forecast` / `selling` / `holding_back` | Attributes: `forecast_tomorrow_kwh`, `battery_capacity_kwh`, `battery_soc`, `energy_needed_kwh`, `sell_threshold_kwh`, `margin_percent`, `sunrise_offset_minutes` |
-
-See [Forecast Export Guard](Forecast-Export-Guard) for full documentation.
 
 ---
 

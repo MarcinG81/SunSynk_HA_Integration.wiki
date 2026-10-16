@@ -26,7 +26,9 @@ Two independent modes can be enabled separately or together:
 | price drops below threshold | Restores normal discharge current |
 | SOC reaches minimum | Restores normal discharge current |
 
-Both modes can be active simultaneously on the same inverter.
+Both modes can be configured together. On one inverter, charging wins if the thresholds overlap: an inverter is never told to charge and discharge at the same time.
+
+With several inverters, each one is decided from its own SOC, and each is handled separately: *since 2.0.0-beta.12*, a failed write on one inverter no longer stops Tariff Manager handling the others.
 
 ### Import vs export price
 
@@ -114,6 +116,8 @@ All three fields are required together; leave all blank to disable discharging m
 | **Normal discharge current to restore (A)** | Discharge current restored when expensive period ends. |
 | **Stop discharging when SOC drops below (%)** | Discharging stops automatically at this SOC. Default 10. |
 
+All currents are **per inverter** and are checked against what your hardware will actually use — see [Current limits](#current-limits).
+
 ### Active schedule
 
 Both fields must be filled together; leave both blank for always-on.
@@ -124,6 +128,44 @@ Both fields must be filled together; leave both blank for always-on.
 | **Active schedule — end hour (0–23)** | Hour when the manager deactivates. Supports midnight wrap — e.g. start 22, end 6 = 22:00–06:00. |
 
 > **This narrows *when price gets checked at all* — it does not force a charge or discharge on its own.** Outside the window, Tariff Manager does nothing regardless of price; inside it, charging/discharging still only happens if the price crosses your threshold. If you set a schedule and then test by nudging your price sensor at a time outside that window, Mode will correctly stay `idle` no matter what the price says — that's the schedule working as configured, not a bug. ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21))
+
+---
+
+## Current limits
+
+*Since 2.0.0-beta.12.* A current above what the inverter or the battery allows is accepted by the Sunsynk API but has no effect, so the integration checks it.
+
+**Two limits, the lower one counts:**
+- the inverter's own battery limit, its **Max A** charge or discharge setting (`batteryMaxCurrentCharge` / `batteryMaxCurrentDischarge`);
+- the limit the lithium battery's **BMS** reports.
+
+**Configure** refuses a Tariff Manager current above the lower of the two and shows the maximum, e.g. *"Too high: your system discharges the battery at no more than 240 A (inverter 240 A)"*. The `force_charge`, `force_discharge` and `set_virtual_slot` actions refuse it the same way. A limit the inverter doesn't report, or reports as an implausible value, is never used to refuse anything.
+
+### Parallel systems: currents add up
+
+Every inverter in a parallel group applies the same per-inverter current to one shared battery bank, so the bank supplies that current **times the number of inverters**. Two inverters at 240 A each draw 480 A.
+
+- **When Tariff Manager or the Virtual Slot Scheduler sets a current**, it compares that total with what the BMS allows at that moment. If the total is too high, each inverter gets the BMS limit divided by the number of inverters, and the log says so. For example, two inverters set to charge at 120 A with a BMS limit of 192 A each get 96 A.
+- This is checked when a current is written, not on every refresh. The BMS figure moves a few amps at a time (it drops as the battery fills), and each change would otherwise be another write to the master.
+- **Configure** uses the same per-inverter share, but only of a fixed BMS limit, so whether a value is accepted doesn't depend on the SOC at the moment you save.
+
+**Example (#21): two 12 kW inverters, one 1256 Ah bank.** Max A is 240 A on each, and the BMS allows 1040 A discharge and about 190 A charge near full.
+
+| Setting | Per inverter | Bank total | Result |
+|---|---|---|---|
+| Peak discharge | 240 A | 480 A | within 1040 A, sent as 240 A |
+| Cheap charge | 120 A | 240 A | above about 190 A near full, lowered to about 95 A |
+
+> **"My discharge current shows 1040"** — with a BMS connected, some inverters (e.g. a Deye parallel master) report the BMS's own limits in the `chargeCurrent` / `dischargeCurrent` fields and keep putting them back, so a value you write snaps straight back. That number isn't a setting you made, and the limit that actually applies is the inverter's Max A.
+
+---
+
+## Safety behaviour
+
+- **No SOC, no decision.** *Since 2.0.0-beta.12.* If an inverter's SOC is missing or out of range, or the last refresh failed so the SOC may be old, Tariff Manager stops anything it started on that inverter and decides nothing until a good SOC returns.
+- **Normal currents always go back.** When a mode stops, or Tariff Manager is switched off, the normal current is restored. *Since 2.0.0-beta.12*, a restore that fails (e.g. the Sunsynk cloud is down) is retried on every refresh until it succeeds, even while switched off.
+- **Changed currents apply straight away.** Changing the cheap-rate or peak discharge current while it's active sends the new value at once (*since 2.0.0-beta.12*).
+- **Non-finite prices are ignored.** A price of `inf` or `nan` counts as invalid price data (*since 2.0.0-beta.11*).
 
 ---
 
@@ -161,6 +203,9 @@ Config entity IDs follow the pattern `number.{prefix}_tariff_{key}`. See [Entiti
   - `cheap_threshold` — configured cheap threshold (if set)
   - `expensive_threshold` — configured expensive threshold (if set)
   - `active_hours` — configured schedule window (if set)
+  - `per_inverter_mode` — the mode of each inverter (or parallel group)
+  - `soc_quality_by_inverter` — whether each inverter's SOC is usable
+  - `decisions` — for each inverter, the SOC and prices used and the reason for the last charge and discharge decision
 
 ### Tariff Price Quality `sensor` (diagnostic)
 
@@ -244,6 +289,16 @@ Until native time-slot switching is added to the Tariff Manager, tariff-only gri
 
 > **Since 1.7.0 (slot ownership corrected to 1 & 6 in 1.7.1):** the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) gives the Tariff Manager native ownership of time slots 1 & 6, so tariff-only grid charging no longer requires the automation workaround above. It's a separate switch you enable explicitly — see that page for setup.
 
+### Sell power during a discharge
+
+On its own, Tariff Manager never touches a slot's sell power: how much is exported is still decided by your timer slots and the inverter's limits.
+
+With the Virtual Slot Scheduler on, a price-driven discharge is written as a selling slot. Its sell power is:
+- each inverter's share of [Maximum export power](Configuration#maximum-export-power) if you set one (*since 2.0.0-beta.13*), e.g. 5500 W each for 11000 W on a parallel pair;
+- otherwise the inverter's rated power.
+
+Each inverter in a parallel group applies it on its own, so without a limit a pair of 12 kW inverters can put out 24 kW.
+
 ---
 
 ## Example: Octopus Agile
@@ -285,4 +340,7 @@ On 1.9.x the thresholds and currents changed on the device page, and the Tariff 
 Check the HA notification for the reason. The most common causes are: price rose above threshold, SOC reached the target, or price quality dropped.
 
 **Normal current not restored after disabling**
-If HA restarted while a mode was active, the manager has no memory of the previous state. Set the current manually via the number entity (`number.{prefix}_setting_charge_current`) or trigger a Configure → Save cycle to restart the manager.
+Since 2.0, a normal restart or reload restores the normal currents before the integration stops, and a failed restore is retried until it works. Only if Home Assistant stopped abruptly (crash, power cut) while a mode was active can a tariff current be left in place. Set it back via the number entity (`number.{prefix}_setting_charge_current` / `_discharge_current`).
+
+**Configure says a current is "too high"**
+The value is above your inverter's Max A or your battery's BMS limit (shared between the inverters in a parallel group). A higher value would have no effect; use the maximum the message shows. See [Current limits](#current-limits).
