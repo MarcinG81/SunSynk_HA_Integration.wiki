@@ -24,6 +24,8 @@ All forecast sensors appear under a virtual device called **Solar Forecast** in 
 
 ## How the kWh forecast is calculated
 
+*Since 2.0*, "today", "tomorrow" and the current hour are those of the forecast location (from Open-Meteo's UTC offset), not of the Home Assistant installation, in case the two are in different time zones.
+
 Open-Meteo provides hourly Global Horizontal Irradiance (GHI) values in W/m². The integration sums them over all daylight hours and converts to expected output:
 
 ```
@@ -49,7 +51,7 @@ This is a standard simplified PV yield calculation (PVWatts method). It does not
 
 The configured **Performance Ratio** option is now only the *seed* value: it's used for a given month until enough daily samples have accumulated, after which the learned monthly ratio takes over automatically. The currently-applied ratio for the active month is exposed as the **Performance Ratio (Calibrated)** diagnostic sensor (`sensor.solar_forecast_performance_ratio_calibrated`).
 
-Learned ratios are stored in HA's storage (per config entry) and persist across restarts. There is nothing to configure — this runs automatically once forecast is enabled.
+Learned ratios are stored in HA's storage (per config entry) and persist across restarts. *Since 2.0*, the day being tracked and its latest modelled and actual production are saved too, so a restart around midnight no longer loses that day's sample. There is nothing to configure — this runs automatically once forecast is enabled.
 
 ---
 

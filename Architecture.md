@@ -8,7 +8,7 @@ Developer reference for the integration's code structure, API details and data f
 
 ```
 custom_components/sunsynk/
-├── __init__.py          — Entry setup/teardown, dashboard registration
+├── __init__.py          — Entry setup/teardown, services and their permission checks, migrations, dashboard registration
 ├── manifest.json        — Integration metadata (version, dependencies)
 ├── config_flow.py       — Config Flow UI (initial setup + options)
 ├── coordinator.py       — SunsynkCoordinator + SolarForecastCoordinator
@@ -17,11 +17,19 @@ custom_components/sunsynk/
 ├── number.py            — Number platform (writable numeric settings)
 ├── switch.py            — Switch platform (writable boolean settings)
 ├── text.py              — Text platform (writable time slot times)
-├── helpers.py           — build_device_info()
-├── dashboard.py         — build_dashboard() — generates Lovelace config dict
+├── tariff.py            — TariffChargingManager (Tariff Manager)
+├── virtual_slots.py     — VirtualSlotScheduler (Virtual Slot Scheduler)
+├── current_limits.py    — Inverter Max A and BMS limits, shared in a parallel group
+├── write_validation.py  — Validation of every value written to an inverter
+├── calibration.py       — Self-calibrating monthly solar performance ratio
+├── diagnostics.py       — Diagnostics download (redacted)
+├── repairs.py           — Repair flows
+├── helpers.py           — build_device_info() and shared helpers
+├── dashboard.py         — build_dashboard() — generates Lovelace config dict (opt-in)
+├── services.yaml        — Action (service) definitions
 ├── strings.json         — UI strings (used by HA at dev time)
 ├── translations/
-│   └── en.json          — UI strings (English, used at runtime)
+│   └── *.json           — UI strings: en, pl, de, fr, af, ru, es, cs, zh-Hans
 ├── api/
 │   ├── __init__.py
 │   ├── auth.py          — RSA login + OAuth2 token management
@@ -49,7 +57,8 @@ HA startup
         ├── async_forward_entry_setups() — sensor / number / switch / text
         │     └── each platform's async_setup_entry()
         │           └── async_add_entities()
-        └── async_create_task(_async_setup_dashboard())
+        ├── Tariff Manager and one Virtual Slot Scheduler per write target
+        └── async_create_task(_async_setup_dashboard())   — only if the dashboard option is on
               └── build_dashboard() + Lovelace storage write
 
 Every {refresh_interval} seconds:
@@ -137,13 +146,20 @@ Extends `DataUpdateCoordinator[dict[str, dict[str, Any]]]`. The data dict is:
 
 If a single serial's fetch fails, the coordinator keeps the previous data for that serial and logs an error — other serials continue updating normally.
 
-`async_write_setting(serial, key, value)`:
-1. Resolves the write target via `_resolve_parallel_write_target()` — see "Parallel/multi-inverter write redirect" below.
-2. Reads current settings from `coordinator.data` (falls back to a fresh API fetch if unavailable).
-3. Determines which portal page `key` belongs to and builds the payload from that page's keys (plus the one being changed) — see "Settings-group payload scoping" below.
-4. Writes the payload to the API, updates `coordinator.data` immediately (not waiting on the debounced refresh — see the regression test docstring at the top of `tests/test_coordinator.py`), then calls `_async_verify_write()`.
-5. `_async_verify_write()` waits `_VERIFY_WRITE_DELAY_SECONDS` (2s — some accounts relay writes asynchronously and need time to actually propagate), re-reads the setting, and raises/clears a `setting_write_mismatch_{serial}_{key}` Repair via `homeassistant.helpers.issue_registry` on a genuine mismatch. Comparison (`_values_match()`) tolerates the API's own quirks: booleans echoed as `"true"`/`"false"` against the `1`/`0` sent, numbers with inconsistent string formatting.
-6. Calls `async_request_refresh()`.
+`async_write_setting(serial, key, value)` / `async_write_settings(serial, settings)`:
+1. Validates the whole batch (`write_validation.py`) before anything is queued, so one bad value can't let its siblings through.
+2. Resolves the write target via `resolve_write_target()` — see "Parallel/multi-inverter write redirect" below.
+3. Queues the batch per target. Calls made in the same event-loop turn are coalesced, and a per-target lock serialises services, entities, Tariff Manager and Virtual Slot Scheduler writes.
+4. Reads the inverter's settings fresh (read-modify-write) and builds each settings group's payload from them, plus the values written but not yet confirmed — see "Settings-group payload scoping" below. *Since 2.0.0-rc.1*, if that fresh read fails or comes back empty, a group is never rebuilt from the poll cache: the write fails and is retried, so a change made in the Sunsynk app isn't undone. A setting written on its own (no group) still goes out.
+5. Writes each group's payload to the API and updates `coordinator.data` immediately (not waiting on the debounced refresh — see the regression test docstring at the top of `tests/test_coordinator.py`).
+6. Confirms the write in the background — see "Write verification and resending" below.
+
+#### Write verification and resending
+
+- **Background reads** at `_VERIFY_WRITE_OFFSETS` = 5, 10, 15, 30 and 60 s after the write, stopping at the first that matches (*since 2.0.0-beta.2*; it used to be one read after 2 s). The write endpoint acknowledges before a command has necessarily reached the inverter, and a single Deye inverter (#31) still reported the previous value 2 s after every write but had applied it minutes later. Comparison (`_values_match()`) tolerates the API's own quirks: booleans echoed as `"true"`/`"false"` against the `1`/`0` sent, numbers with inconsistent string formatting.
+- **Lost writes are sent again** (*since 2.0.0-beta.18*). A value still not applied after the last read, while the inverter still reports the value from before the write, was lost rather than refused: two writes close together can cross. It is resent up to `_MAX_RESENDS` = 3 times. A different value by then means something else changed it (e.g. the Sunsynk app) and it's left alone.
+- **Only then a Repair:** `setting_write_mismatch_{serial}_{key}` via `homeassistant.helpers.issue_registry`, cleared by the next confirmed write of that setting.
+- **Unconfirmed values are held** over polls until confirmed, so a later write to the same page never sends an old value back.
 
 #### Settings-group payload scoping
 
@@ -169,13 +185,13 @@ Rules (the first three confirmed on a live inverter by [Predbat](https://github.
 History:
 - **1.9.5** narrowed a slot change to that slot's own fields, because on a parallel system a full page kept resending a stale start time from another slot, and the extra writes visibly desynced master and slave ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)).
 - Several single Deye inverters then acknowledged Grid Charge slot changes but never applied them ([#26](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/26), [#31](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/31), [#32](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/32)). Adding just the slot's `genTime{n}on` (beta.5) didn't help.
-- **2.0.0-beta.6** went back to the full page. Both #21 causes are now fixed at the source: unconfirmed values are held, so stale siblings are never resent, and parallel groups are recognised, so only the master is written. The Virtual Slot Scheduler also sends its slot 1, slot 6 and slot 2 changes as one request.
+- **2.0.0-beta.6** went back to the full page. Both #21 causes are now fixed at the source: unconfirmed values are held, so stale siblings are never resent, and parallel groups are recognised, so only the master is written. The Virtual Slot Scheduler also sends its changes to all six slots as one request (*since 2.0.0-beta.16*; before, slots 1 and 6 and slot 2's start).
 
 Open questions: we have no reference for which page `chargeCurrent`/`dischargeCurrent`/`chargeVolt`/`dischargeVolt` and the four ungrouped fields belong to. Neither reference client writes them. A debug log (`custom_components.sunsynk: debug`) shows exactly which fields each write sent.
 
 #### Parallel/multi-inverter write redirect
 
-Two cooperating mechanisms, both keyed off `parallel` / `equipMode` (0 = slave, 1 = master). *Since 1.9.11 / 2.0.0-beta.8* these are read from the **settings** payload, where the Sunsynk API actually reports them; the inverter info the code used to read never had them, so parallel groups weren't recognised before. *Since 2.0.0-beta.12* a slave is only routed to a master on its own plant (`inverter.plant.id`), and not redirected at all if more than one master qualifies.
+Two cooperating mechanisms, both keyed off `parallel` / `equipMode` (0 = slave, 1 = master). *Since 1.9.11 / 2.0.0-beta.8* these are read from the **settings** payload, where the Sunsynk API actually reports them; the inverter info the code used to read never had them, so parallel groups weren't recognised before. *Since 2.0.0-beta.12* a slave is only routed to a master on its own plant (`inverter.plant.id`), and not redirected at all if more than one master qualifies. *Since 2.0.0-rc.1* the last confirmed role of each inverter is kept in `_known_roles`, so a failed settings read doesn't make a slave a write target of its own for one refresh.
 
 - **`resolve_write_target(serial)`** (wrapped by `_resolve_parallel_write_target`) — called unconditionally at the top of every `async_write_setting()`. If `serial` is a parallel slave, returns its group's master's serial instead; otherwise returns `serial` unchanged. This is the actual redirect — it's what makes it safe to write to *any* serial, including one the user picked directly (e.g. toggling a manual switch/number entity exposed for the slave's own device).
 - **`coordinator.write_target_serials`** (property) — `coordinator.serials` with any parallel slave that has a master to cover it collapsed into that master. Every write *loop* in this codebase (Tariff Manager, Virtual Slot Scheduler) iterates this instead of `serials` directly. Without it, a loop iterating both a slave and its master would call `async_write_setting()` twice for the same setting — once via the slave (silently redirected to the master by the mechanism above) and once via the master directly — landing two writes on the master in quick succession, which was itself enough to make it intermittently reject/revert one of them (fixed in 1.9.3).
@@ -232,16 +248,14 @@ Full user-facing explanation: [Virtual-Slot-Scheduler](Virtual-Slot-Scheduler). 
 - **`Resolution`** — what should be in force on a physical slot: `mode`, `current`, `target_soc`, `sell_power`, `source` (`"price_override"` / `"virtual_slot:<id>"` / `"none"`).
 - **`VirtualSlotScheduler._resolve_virtual(at)`** — picks the highest-priority `VirtualSlot` whose window contains `at` (ties: shorter duration, then lowest `slot_id`), and separately computes `next_boundary` (earliest point the answer could change) by taking the min of the chosen slot's own window end and every *other* enabled slot's next start.
 - **`_resolve_override()`** — reads `TariffChargingManager.is_charging_active` / `is_discharging_active`, if a manager is configured. Takes priority over `_resolve_virtual()` when active.
-- **`_plan(now)`** builds a `_TickPlan`: calls both resolvers above, then assigns (active, upcoming) to (slot 1, slot 6) by comparing their `HH:MM` strings — the smaller one is always slot 1's `start`, per the module docstring's chronological-ordering rationale. Returns `slot1`/`slot1_start`/`slot6`/`slot6_start`/`active_resolution`/`active_physical`/`next_boundary`.
-- **`_async_tick()`** — calls `_plan()`, then:
-  - `_write_window_if_changed(1, plan.slot1, plan.slot1_start)` / `(6, plan.slot6, plan.slot6_start)` — writes `on`/`cap`/`pac`/`start`/`en` (via `_PHYSICAL_KEYS[1|6]`) only if the `(on, cap, pac, start, sell_en)` tuple differs from `_last_written[index]`.
-  - `_write_slot2_boundary_if_changed(plan.slot6_start)` — writes `sellTime2` = `slot6_start` only if it differs from `_last_written_slot2_boundary`. See [Virtual-Slot-Scheduler § Slot 2's borrowed role](Virtual-Slot-Scheduler#slot-2s-borrowed-role-since-196).
-  - `_apply_current_if_changed(plan.active_resolution)` — writes `chargeCurrent`/`dischargeCurrent` (or restores `_normal_charge_current`/`_normal_discharge_current` on idle) only if `(key, value)` differs from `_last_current_key`. Skipped entirely while a price override is active — `TariffChargingManager` owns those registers then.
-  - All three write loops iterate `self._coordinator.write_target_serials`, never `.serials` directly.
-- **`_async_bootstrap()`** (on enable) — writes `time2on`/`time3on`/`time4on`/`time5on` = 0 once (`_UNUSED_SLOT_ON_KEYS`), resets all three "last written" caches to force a fresh write, then calls `_async_tick()`.
-- **`_async_shutdown()`** (on disable) — writes `time1on`/`time6on` = 0; slots 2-5 (including slot 2's borrowed start time) are left as-is, since they're already disabled and harmless.
+- **`_plan(now)`** builds a `_TickPlan`: calls both resolvers above, then assigns (active, upcoming) to (slot 1, slot 6) by comparing their `HH:MM` strings — the smaller one is always slot 1's `start`, per the module docstring's chronological-ordering rationale. Slots 2–5 get slot 6's resolution and start. Returns `slot1`/`slot1_start`/`slot6`/`slot6_start`/`active_resolution`/`active_physical`/`next_boundary`.
+- **`_async_tick()`** — returns early while `TariffChargingManager.is_busy` (part-way through a change, e.g. idle between stopping a charge and starting a discharge in the same second; *since 2.0.0-beta.18*). With nothing to do (`_has_work()` false) it stands by: your own timer is in place and the capture follows it. Otherwise it takes over (`_async_take_over()`) and:
+  - `_write_window_if_changed(1, plan.slot1, plan.slot1_start)` and `_write_window_if_changed(n, plan.slot6, plan.slot6_start)` for n = 2…6 — writes `on` (Grid Charge, ticked only for a charge window) / `cap` / `pac` / `start` / sell flag (via `_PHYSICAL_KEYS[n]`) only if the tuple differs from `_last_written[n]`. Started together, they go out as one System Mode request. Once a write is confirmed, a slot the inverter reports differently is written again, at most `_MAX_REWRITES` = 3 times for the same window (`_rewrites`).
+  - `_apply_current_if_changed(plan.active_resolution)` — writes `chargeCurrent`/`dischargeCurrent` (or restores the normal currents on idle) only if `(key, value)` differs from `_last_current_key`. Skipped entirely while a price override is active — `TariffChargingManager` owns those registers then. The directions it still has to put back are tracked in `_currents_to_restore` (*since 2.0.0-rc.1*).
+- **`_async_bootstrap()`** (on enable or after a restart) — captures your timer if there is no capture; if the scheduler was standing by when saved, takes the timer the inverter has now rather than the saved copy (*since 2.0.0-rc.1*); with a capture from while it owned the timer, puts yours back first. Then ticks.
+- **`_async_shutdown()`** (on disable) — writes back the captured timer (all six slots) and the normal currents, unless it was standing by; checks the inverter then reports your timer (`_async_check_restore()`), retrying up to `_MAX_REWRITES` times and notifying if it can't.
 
-Persistence: slot definitions are stored via `homeassistant.helpers.storage.Store` (`STORAGE_VERSION = 1`), loaded in `async_load()`, saved in `_async_persist()` after every `async_set_slot()`/`async_clear_slot()`. Nothing about the "last written" caches is persisted — a restart just means one extra unconditional write cycle on the next tick, which is harmless (see the Known Limitations entry on the wiki page).
+Persistence: stored via `homeassistant.helpers.storage.Store`, one per write target, saved in `_async_persist()`: the slot definitions, the switch state, the capture of your timer (`original_settings`), a pending current restore, `written_layout` (what it last wrote, used to check a put-back), `currents_to_restore` and `owns_timer` (whether it had taken the slots over). The "last written" caches aren't persisted — a restart just means one extra write cycle on the next tick.
 
 ---
 
@@ -264,7 +278,9 @@ The `has_forecast` flag controls whether forecast cards are included. This preve
 ```python
 hass.data[DOMAIN] = {
     "{entry_id}":           SunsynkCoordinator,
-    "{entry_id}_forecast":  SolarForecastCoordinator,  # only if configured
+    "{entry_id}_forecast":  SolarForecastCoordinator,      # only if configured
+    "{entry_id}_tariff":    TariffChargingManager,         # only if a price sensor is set
+    "{entry_id}_vslots":    {serial: VirtualSlotScheduler}, # one per write target
 }
 ```
 

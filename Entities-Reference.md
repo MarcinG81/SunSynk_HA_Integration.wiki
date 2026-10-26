@@ -37,7 +37,7 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 |---|---|---|---|
 | `sensor.{prefix}_battery_soc` | Battery SOC | % | State of charge |
 | `sensor.{prefix}_battery_bms_soc` | Battery BMS SOC | % | SOC reported by BMS |
-| `sensor.{prefix}_battery_power` | Battery Power | W | Positive = charging, negative = discharging |
+| `sensor.{prefix}_battery_power` | Battery Power | W | Positive = discharging, negative = charging |
 | `sensor.{prefix}_battery_voltage` | Battery Voltage | V | |
 | `sensor.{prefix}_battery_current` | Battery Current | A | |
 | `sensor.{prefix}_battery_temperature` | Battery Temperature | °C | |
@@ -53,6 +53,8 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_battery_charge_total` | Battery Charge Total | kWh | Lifetime |
 | `sensor.{prefix}_battery_discharge_total` | Battery Discharge Total | kWh | Lifetime |
 | `sensor.{prefix}_battery_capacity` | Battery Capacity | Ah | |
+| `sensor.{prefix}_battery_type` | Battery Type | — | As the API reports it. Diagnostic |
+| `sensor.{prefix}_battery_status` | Battery Status | — | As the API reports it. Diagnostic |
 | `sensor.{prefix}_battery_soh` | Battery SOH Estimate | % | ⚠️ **Best-effort estimate**, not a true capacity-based SOH. Computed as `100 - (etotalChg - etotalDischg) / etotalDischg * 100`, clamped to 0–100%. History: this exact formula shipped first, was dropped after a real dump gave 139% (unclamped) since those counters can drift for reasons unrelated to battery health; replaced with `correctCap / capacity` — which then read a flat 100% on two real accounts, including one with genuine measurable wear, so it never actually showed degradation. Reverted to this formula per [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14), where it correctly read 95% on that same aged battery. Output is capped to 0–100% so a diverged-counter account shows a plausible number rather than a meaningless one |
 | `sensor.{prefix}_battery_charge_voltage` | Battery Charge Voltage | V | |
 | `sensor.{prefix}_battery_discharge_voltage` | Battery Discharge Voltage | V | |
@@ -80,6 +82,8 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_grid_import_total` | Grid Import Total | kWh | Lifetime |
 | `sensor.{prefix}_grid_export_total` | Grid Export Total | kWh | Lifetime |
 | `sensor.{prefix}_grid_limiter_total_power` | Grid Limiter Total Power | W | |
+| `sensor.{prefix}_grid_status` | Grid Status | — | As the API reports it. Diagnostic |
+| `sensor.{prefix}_grid_ac_relay_status` | Grid AC Relay Status | — | As the API reports it (`acRealyStatus`). Diagnostic |
 | `sensor.{prefix}_grid_phase_1_voltage` | Grid Phase 1 Voltage | V | Dynamic — 3-phase inverters only |
 | `sensor.{prefix}_grid_phase_1_current` | Grid Phase 1 Current | A | Dynamic |
 | `sensor.{prefix}_grid_phase_1_power` | Grid Phase 1 Power | W | Dynamic |
@@ -98,6 +102,7 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_load_ups_power_l2` | Load UPS Power L2 | W | |
 | `sensor.{prefix}_load_ups_power_l3` | Load UPS Power L3 | W | |
 | `sensor.{prefix}_load_ups_total_power` | Load UPS Total Power | W | |
+| `sensor.{prefix}_smart_load_status` | Smart Load Status | — | As the API reports it. Diagnostic |
 | `sensor.{prefix}_load_phase_1_voltage` | Load Phase 1 Voltage | V | Dynamic — 3-phase inverters only |
 | `sensor.{prefix}_load_phase_1_current` | Load Phase 1 Current | A | Dynamic |
 | `sensor.{prefix}_load_phase_1_power` | Load Phase 1 Power | W | Dynamic |
@@ -144,6 +149,12 @@ These entities are in the **Diagnostic** category and hidden by default in the e
 | `sensor.{prefix}_status` | Status | |
 | `sensor.{prefix}_run_status` | Run Status | |
 | `sensor.{prefix}_serial_number` | Serial Number | |
+| `sensor.{prefix}_gsn` | GSN | The dongle's serial number |
+| `sensor.{prefix}_type` | Type | As the API reports it |
+| `sensor.{prefix}_equipment_type` | Equipment Type | As the API reports it |
+| `sensor.{prefix}_communication_type` | Communication Type | As the API reports it |
+| `sensor.{prefix}_address` | Address | As the API reports it |
+| `sensor.{prefix}_opened` | Opened | As the API reports it |
 | `sensor.{prefix}_alias` | Alias | Name set in Sunsynk app |
 | `sensor.{prefix}_brand` | Brand | |
 | `sensor.{prefix}_model` | Model | |
@@ -209,11 +220,11 @@ Changes are written to the inverter via the Sunsynk API. After writing, the inte
 
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
-| `number.{prefix}_setting_sys_work_mode` | System Work Mode | 0=Selling First, 1=Zero Export (Limit to Load), **2=Limited to Home (confirmed on real hardware)**, 3=Self Use, 4=Time of Use. 3-4 still unconfirmed — see below |
-| `number.{prefix}_setting_batt_mode` | Battery Mode | 0=Lithium, 1=Lead-acid, 2=User |
+| `number.{prefix}_setting_sys_work_mode` | System Work Mode | 0=Selling First, 1=Zero Export + Limit to Load Only, 2=Limited to Home. The entity accepts 0–4, but only 0–2 are modes the Sunsynk portal offers — see below |
+| `number.{prefix}_setting_batt_mode` | Battery Mode | The battery mode set on the inverter's battery page. What each value means isn't confirmed; some inverters with a lithium BMS report -1 |
 | `number.{prefix}_setting_energy_mode` | Energy Mode | 0=Battery priority, 1=Load priority |
 
-> **Resolved (partially):** this table used to disagree with the `sunsynk.set_work_mode` service description on what `sysWorkMode` values 2-4 mean. Confirmed on real hardware: `sysWorkMode = 2` corresponds to **Limited to Home** on the Sunsynk portal, matching this table (`2=Limit export`) rather than the service description's old claim of `2=Time-of-Use` — the service description has been corrected to match. Values 0 and 1 line up with the two other modes named in [Sunsynk's own System Mode Settings article](https://support.sunsynk.com/support/solutions/articles/103000400781-classic-acure-elite-system-mode-settings) (Selling First, Zero Export + Limit to Load) in the same order, which is reassuring, but 3 (Self Use) and 4 (Time of Use) are still unconfirmed against real hardware. If your portal shows one of those, please report it in [issue #14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14).
+> **Work modes 3 and 4 don't exist.** Selling First (0), Zero Export + Limit to Load Only (1) and Limited to Home (2) are the three modes the Sunsynk portal offers, and 2 = Limited to Home is confirmed on real hardware. The entity and `sunsynk.set_work_mode` still accept 3 ("Self Use") and 4 ("Time of Use"), which were inferred from another project and never seen on a Sunsynk or Deye inverter: don't use them. ([#14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14))
 
 ### Time Slots (1–6)
 
@@ -251,7 +262,7 @@ Each of the 6 time slots has:
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
 | `switch.{prefix}_setting_time{N}on` | Grid Charge Slot N | |
-| `switch.{prefix}_setting_sell_time{N}_en` | Sell Time N Enabled | Sunsynk's per-slot "Sell" permission — required (alongside Solar Export) for battery discharge to actually reach the grid while System Work Mode is Zero-Export/Limited to Home. Writes whichever field the inverter reports: `sellTime{N}on` on Sunsynk models, `sellTime{N}En` on Deye-built ones *(both handled since 1.9.11 / 2.0.0-beta.8; before that only `sellTime{N}on` worked)*. The entity's own name/ID keeps the `_en` suffix for compatibility. On slots 1 & 6, managed automatically by [Virtual Slot Scheduler](Virtual-Slot-Scheduler) once enabled; only matters as a manual switch for slots 2–5 or if you're not using VSS. |
+| `switch.{prefix}_setting_sell_time{N}_en` | Sell Time N Enabled | Sunsynk's per-slot "Sell" permission — required (alongside Solar Export) for battery discharge to actually reach the grid while System Work Mode is Zero-Export/Limited to Home. Writes whichever field the inverter reports: `sellTime{N}on` on Sunsynk models, `sellTime{N}En` on Deye-built ones *(both handled since 1.9.11 / 2.0.0-beta.8; before that only `sellTime{N}on` worked)*. The entity's own name/ID keeps the `_en` suffix for compatibility. While the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) drives the timer it sets this on all six slots itself (*since 2.0.0-beta.16*; slots 1 and 6 before); otherwise it's yours to set. |
 
 ### Active Days
 
@@ -341,13 +352,13 @@ See [Tariff Manager](Tariff-Manager) for full documentation.
 
 ## Virtual Slot Scheduler entities
 
-Always created (works standalone without a price sensor configured). Entities are attached to the first inverter's device.
+Always created (works standalone without a price sensor configured). *Since 2.0* there is one scheduler per independent inverter or parallel group, with its entities on that inverter's (or the group master's) device.
 
 ### Switch
 
 | Entity ID | Friendly Name | Notes |
 |---|---|---|
-| `switch.{prefix}_virtual_slot_scheduler` | Virtual Slot Scheduler | One per independent inverter or parallel group (on the master's device) since 2.0. Starts OFF — must be enabled manually. Turning it on takes ownership of physical time slots 1 & 6 |
+| `switch.{prefix}_virtual_slot_scheduler` | Virtual Slot Scheduler | One per independent inverter or parallel group (on the master's device) since 2.0. Starts OFF — must be enabled manually. Once there is a window or a Tariff Manager decision to drive, it takes over all six timer slots; with nothing to do, your own timer stays (*since 2.0.0-beta.14*) |
 
 ### Sensor (diagnostic)
 
@@ -378,7 +389,7 @@ Unlike every other entity in this integration, these read from and write to a **
 
 | Entity ID | Friendly Name | Range | Notes |
 |---|---|---|---|
-| `number.{prefix}_plant_manual_energy_price` | Manual Energy Price | 0–10, step 0.0001 | ⚠️ Writing this **replaces the plant's entire pricing configuration** on the Sunsynk portal with a single Constant Price entry covering the whole day. Any existing Time-of-Use or Live Price setup for that plant is overwritten. Currency and investment figures are read fresh and passed through unchanged. Only shows a value when the plant is already in Constant Price mode — otherwise reads as unknown until you set it. *Fixed in 1.9.1:* writing this used to fail outright with "Cannot read plant info" — the plant-info call was missing a required `lan` parameter ([#20](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/20)) |
+| `number.{prefix}_plant_manual_energy_price` | Manual Energy Price | 0–10, step 0.0001 | *Since 2.0* it only changes the price of a plant that already has a single Constant Price entry. A Time-of-Use, Live Price or multi-entry configuration is refused and left unchanged (on 1.9.x writing it replaced the whole configuration). Currency, investment and the other plant details are read fresh and kept. Only shows a value when the plant is in Constant Price mode. *Fixed in 1.9.1:* writing this used to fail outright with "Cannot read plant info" — the plant-info call was missing a required `lan` parameter ([#20](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/20)) |
 
 ---
 

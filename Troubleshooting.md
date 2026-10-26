@@ -31,6 +31,7 @@ The integration raises issues automatically in the HA **Repair** dashboard (**Se
 |---|---|---|---|
 | Sunsynk authentication failed | Error | Cloud API rejected credentials | Next successful authentication |
 | Inverter {serial} is offline | Warning | No data returned for a serial number | Next successful data fetch for that serial |
+| Setting {setting_key} did not apply on {serial} | Warning | The inverter still didn't report a written value after about a minute, even after it was sent again up to three times | The next confirmed write of that setting |
 
 These replace log hunting for the most common failure modes — check Repairs first before enabling debug logging.
 
@@ -53,7 +54,7 @@ These replace log hunting for the most common failure modes — check Repairs fi
 
 ### Integration keeps asking for credentials after restart
 
-The integration stores credentials in the HA config entry (HA's built-in encrypted storage). If credentials are lost after restart, your HA secrets/storage may have an issue. Try deleting and re-adding the integration.
+The integration stores credentials in the HA config entry, in Home Assistant's `.storage` folder (not encrypted). If credentials are lost after restart, your HA secrets/storage may have an issue. Try deleting and re-adding the integration.
 
 ### I changed my Sunsynk portal password and the integration stopped working
 
@@ -89,15 +90,19 @@ If the first data fetch failed, dynamic sensors are never registered. Fix the un
 
 ## Writable settings not applying
 
-### Setting reverts immediately after writing
+### Setting reverts after writing
 
-The integration requests a data refresh after each write. If the inverter rejects the value (e.g. out of range, firmware doesn't support it), the API returns the original value on the next fetch and the entity reverts. Check logs for API error responses.
+The entity shows the value you sent until the inverter confirms it, for up to about a minute: some inverters take that long to report a new value. If the inverter still reports the old value then, the write is sent again, up to three times (*since 2.0.0-beta.18*), and only then a Repair is raised and the entity shows what the inverter reports. If the value was changed elsewhere in the meantime, e.g. in the Sunsynk app, that value is kept and nothing is resent. Check the logs for API error responses, and see [Architecture: Write verification](Architecture#write-verification-and-resending).
+
+### "Setting … did not apply" Repair
+
+The inverter or dongle didn't apply the value: out of range, not supported by the firmware, or the inverter was offline. On a parallel slave, check the master is in the serial field, since a slave reverts its own settings to the master's. The Repair clears itself the next time that setting is written and confirmed.
 
 ### "Failed to write setting" in logs
 
 - The inverter may be offline or not accepting commands
 - Some settings require related settings to be written together (e.g. battery settings are always written as a group — the integration handles this automatically, but make sure the current settings are readable)
-- Some settings only apply in certain work modes (e.g. time slot settings only matter when `sys_work_mode` is set to Time of Use)
+- Some settings only matter with certain other settings, e.g. the time slots only apply while the timer is on (the portal's **Use Timer**, the **Peak and Valley** switch here, `peakAndVallery`)
 
 ### Charge or discharge current snaps back to a strange value (e.g. 1040)
 

@@ -4,6 +4,37 @@ A collection of ready-to-use automation examples. Replace `{prefix}` with your i
 
 ---
 
+## Actions
+
+The integration's actions (services). Each takes exactly one inverter `serial`; a parallel slave's serial goes to its master. All of them show a full form in **Developer Tools → Actions**.
+
+| Action | Fields | What it does |
+|---|---|---|
+| `sunsynk.force_charge` | `serial`, `current` (A) | Sets the battery charge current. Call again with your normal value to restore it. |
+| `sunsynk.force_discharge` | `serial`, `current` (A) | Sets the battery discharge current. Call again with your normal value to restore it. |
+| `sunsynk.set_work_mode` | `serial`, `mode` | 0 = Selling First, 1 = Zero Export + Limit to Load Only, 2 = Limited to Home. It accepts 3 and 4, but those aren't modes the inverter has: don't use them. |
+| `sunsynk.set_virtual_slot` | `serial`, `slot_id`, `start`, `end`, `mode`, and optional `weekdays`, `current`, `target_soc`, `sell_power`, `priority`, `enabled` | Defines or replaces a virtual slot — see [Virtual Slot Scheduler](Virtual-Slot-Scheduler#sunsynkset_virtual_slot). |
+| `sunsynk.clear_virtual_slot` | `serial`, `slot_id` | Removes a virtual slot. |
+
+- **Limits:** a current above the inverter's Max A or the battery's BMS limit (shared in a parallel group) is refused with the maximum in the message, and so is a virtual slot's sell power above what may be exported. See [Tariff Manager: Current limits](Tariff-Manager#current-limits).
+- **Permissions:** a user running an action must be allowed to control that inverter's entities, and with **Allow only administrators to use control actions** ticked must be an administrator. Automations and scripts are always allowed. See [Configuration: Admin-only control](Configuration#admin-only-control).
+- **Tariff Manager and the Virtual Slot Scheduler** set the same currents. A `force_charge` / `force_discharge` while one of them is active can be overwritten the next time it changes the current.
+
+```yaml
+# Charge at 80 A for an hour, then back to 50 A
+- action: sunsynk.force_charge
+  data:
+    serial: "{serial}"
+    current: 80
+- delay: "01:00:00"
+- action: sunsynk.force_charge
+  data:
+    serial: "{serial}"
+    current: 50
+```
+
+---
+
 ## Battery management
 
 ### Notify when battery is low
@@ -172,11 +203,13 @@ automation:
             Cloud cover: {{ states('sensor.solar_forecast_cloud_cover') }}%
 ```
 
-### Switch to self-use mode on cloudy days
+### Stop selling on cloudy days
+
+On a poor solar day, switch from Selling First to Limited to Home, so the battery is kept for the house.
 
 ```yaml
 automation:
-  - alias: "Self-use mode on very cloudy days"
+  - alias: "Limited to Home on very cloudy days"
     trigger:
       - platform: numeric_state
         entity_id: sensor.solar_forecast_today
@@ -187,11 +220,10 @@ automation:
         after: "08:00:00"
         before: "12:00:00"
     action:
-      - service: number.set_value
-        target:
-          entity_id: number.{prefix}_setting_sys_work_mode
+      - service: sunsynk.set_work_mode
         data:
-          value: 3   # Self-use mode
+          serial: "{serial}"
+          mode: 2   # Limited to Home
 ```
 
 ---

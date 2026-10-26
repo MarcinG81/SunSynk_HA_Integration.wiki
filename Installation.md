@@ -30,6 +30,8 @@ Before you install, make sure you have:
 
 HACS will notify you when a new version is available. Go to HACS → Integrations → SunSynk HA Integration → Update. A HA restart is required after updating.
 
+Beta and release-candidate versions (e.g. `2.0.0-rc.1`) only show up if you turn on **Show beta versions** for this integration in HACS.
+
 ---
 
 ## Option B — Manual install
@@ -38,31 +40,17 @@ HACS will notify you when a new version is available. Go to HACS → Integration
    ```bash
    git clone https://github.com/MarcinG81/SunSynk_HA_Integration.git
    ```
-2. Copy the `custom_components/sunsynk/` folder into your HA configuration directory:
+2. Copy the whole `custom_components/sunsynk/` folder, with all its files and subfolders, into your HA configuration directory:
    ```
    config/
    └── custom_components/
        └── sunsynk/
            ├── __init__.py
            ├── manifest.json
-           ├── config_flow.py
-           ├── coordinator.py
-           ├── const.py
-           ├── sensor.py
-           ├── number.py
-           ├── switch.py
-           ├── text.py
-           ├── helpers.py
-           ├── dashboard.py
-           ├── strings.json
-           ├── translations/
-           │   └── en.json
+           ├── …
            ├── api/
-           │   ├── __init__.py
-           │   ├── auth.py
-           │   └── client.py
+           ├── translations/
            └── www/
-               └── sunsynk-power-flow-card.js
    ```
 3. **Restart Home Assistant**
 4. Continue to [Configuration](Configuration)
@@ -70,6 +58,18 @@ HACS will notify you when a new version is available. Go to HACS → Integration
 ### Updating manually
 
 Pull the latest version and copy the updated `custom_components/sunsynk/` folder again, then restart HA.
+
+---
+
+## Upgrading from 1.9.x
+
+2.0 keeps your entities and their entity IDs. Before you update:
+
+1. **Take a Home Assistant backup.** Virtual slot schedules move to one schedule per inverter (or parallel group), the old shared record is removed, and the two Virtual Slot Scheduler entities get new unique IDs; their entity IDs are kept. Going back to 1.9.x without restoring the backup leaves an empty virtual slot schedule and may create duplicate virtual slot entities with a `_2` suffix.
+2. **The generated dashboard is now opt-in.** If you use it, tick **Create and maintain Sunsynk dashboard** in Configure after updating. A dashboard already created stays, it just isn't updated any more until you tick it.
+3. **Parallel systems:** make sure every inverter of the group, master and slaves, is in the serial field. See [Configuration: Parallel systems](Configuration#parallel-masterslave-systems).
+
+What changed is listed in the [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/main/CHANGELOG.md) under 2.0.0 and its betas.
 
 ---
 

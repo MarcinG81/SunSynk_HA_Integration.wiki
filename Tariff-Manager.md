@@ -16,7 +16,9 @@ Two independent modes can be enabled separately or together:
 |---|---|
 | price ≤ threshold **and** SOC < target | Raises `chargeCurrent` to cheap-rate value |
 | price rises above threshold | Restores normal charge current |
-| SOC reaches target | Restores normal charge current |
+| SOC reaches target | Nothing: charging stays on until the cheap period ends |
+
+*Since 2.0.0-beta.17*, charging holds for the **whole cheap period**, as a slot on the inverter does. The target SOC only decides whether to start: charging doesn't start when the battery is already at the target. With the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) on, the charge slot carries the target SOC, so the inverter itself stops at the target and holds it, with the house on the grid. Before, charging stopped at the target, the timer was handed back, the house ran from the battery and at 1% below the target it all started again. ([#36](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/36))
 
 ### Expensive-rate discharging
 
@@ -24,7 +26,9 @@ Two independent modes can be enabled separately or together:
 |---|---|
 | price ≥ threshold **and** SOC > minimum | Raises `dischargeCurrent` to peak value (sells to grid) |
 | price drops below threshold | Restores normal discharge current |
-| SOC reaches minimum | Restores normal discharge current |
+| SOC reaches minimum | Restores normal discharge current, and doesn't start again in the same expensive period |
+
+Unlike charging, discharging **stops at the minimum SOC** (*since 2.0.0-beta.18*). Holding a slot at the minimum would put the house on the grid for the rest of the expensive period. Stopping hands the battery back to your own timer, which normally has a lower SOC, so the house runs from the battery. It isn't started again until the price has dropped below the threshold and risen again, so a little solar can't make it bounce at the minimum. ([#36](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/36))
 
 Both modes can be configured together. On one inverter, charging wins if the thresholds overlap: an inverter is never told to charge and discharge at the same time.
 
@@ -149,7 +153,7 @@ Both fields must be filled together; leave both blank for always-on.
 
 Every inverter in a parallel group applies the same per-inverter current to one shared battery bank, so the bank supplies that current **times the number of inverters**. Two inverters at 240 A each draw 480 A.
 
-- **When Tariff Manager or the Virtual Slot Scheduler sets a current**, it compares that total with what the BMS allows at that moment. If the total is too high, each inverter gets the BMS limit divided by the number of inverters, and the log says so. For example, two inverters set to charge at 120 A with a BMS limit of 192 A each get 96 A.
+- **When Tariff Manager or the Virtual Slot Scheduler sets a current**, it compares that total with what the BMS allows at that moment: the lower of the BMS's rated limit and its live one, which drops e.g. near full charge (*the live limit is used since 2.0.0-rc.1*). If the total is too high, each inverter gets the BMS limit divided by the number of inverters, and the log says so. For example, two inverters set to charge at 120 A with a BMS limit of 192 A each get 96 A.
 - This is checked when a current is written, not on every refresh. The BMS figure moves a few amps at a time (it drops as the battery fills), and each change would otherwise be another write to the master.
 - **Configure** uses the same per-inverter share, but only of a fixed BMS limit, so whether a value is accepted doesn't depend on the SOC at the moment you save.
 
@@ -168,6 +172,7 @@ Every inverter in a parallel group applies the same per-inverter current to one 
 
 - **No SOC, no decision.** *Since 2.0.0-beta.12.* If an inverter's SOC is missing or out of range, or the last refresh failed so the SOC may be old, Tariff Manager stops anything it started on that inverter and decides nothing until a good SOC returns.
 - **Normal currents always go back.** When a mode stops, or Tariff Manager is switched off, the normal current is restored. *Since 2.0.0-beta.12*, a restore that fails (e.g. the Sunsynk cloud is down) is retried on every refresh until it succeeds, even while switched off.
+- **Every write is checked, and a lost one is sent again.** *Since 2.0.0-beta.18*, a setting the inverter still hasn't applied after a minute, while it still reports the value from before, is sent again, up to three times, and only then reported under Repairs. A value changed elsewhere in the meantime, e.g. in the Sunsynk app, is left alone. See [Architecture](Architecture#write-verification-and-resending).
 - **Changed currents apply straight away.** Changing the cheap-rate or peak discharge current while it's active sends the new value at once (*since 2.0.0-beta.12*).
 - **Non-finite prices are ignored.** A price of `inf` or `nan` counts as invalid price data (*since 2.0.0-beta.11*).
 
@@ -183,7 +188,7 @@ Every inverter in a parallel group applies the same per-inverter current to one 
 
 All Tariff Manager thresholds, currents and SOC limits are exposed as **Number entities** in the **Config** entity category. You can change them directly from:
 
-- The auto-generated **Settings** dashboard view — a dedicated "Tariff Manager Configuration" card shows all eight number entities
+- The generated dashboard's **Settings** view, if you turned the dashboard on — a dedicated "Tariff Manager Configuration" card shows all eight number entities
 - **Settings → Devices & Services → Sunsynk → your device** — scroll to Config entities
 - Any Lovelace card using those entity IDs
 
@@ -273,7 +278,7 @@ All notifications use the ID `sunsynk_tariff` so they replace each other rather 
 
 ## Dashboard
 
-*Since v1.6.6, always visible since v1.6.8.* The auto-generated dashboard has a dedicated **Tariff** view (tab) with the enable switch, current mode, price quality, all thresholds/currents as editable Number entities, and a 24-hour history graph of mode + battery SOC. If no price sensor is configured yet, this tab shows a prompt linking to the integration settings instead of empty cards.
+*Since v1.6.6, always visible since v1.6.8.* If you turned on the generated dashboard (off by default since 2.0, see [Dashboard](Dashboard)), it has a dedicated **Tariff** view (tab) with the enable switch, current mode, price quality, all thresholds/currents as editable Number entities, and a 24-hour history graph of mode + battery SOC. If no price sensor is configured yet, this tab shows a prompt linking to the integration settings instead of empty cards.
 
 A compact **Tariff Manager** card (enable switch + mode) also appears in the **Overview** view when a price sensor is configured. See [Dashboard](Dashboard#tariff) for details.
 
@@ -297,7 +302,7 @@ Setting the normal charge current to `0 A` is not currently supported by the Tar
 
 Until native time-slot switching is added to the Tariff Manager, tariff-only grid charging requires a Home Assistant automation that turns `switch.{prefix}_setting_time1on` on when the price is cheap and off when the cheap period ends. Configure the corresponding Sunsynk time slot, SOC target and days of the week as required.
 
-> **Since 1.7.0 (slot ownership corrected to 1 & 6 in 1.7.1):** the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) gives the Tariff Manager native ownership of time slots 1 & 6, so tariff-only grid charging no longer requires the automation workaround above. It's a separate switch you enable explicitly — see that page for setup.
+> **Since 1.7.0:** the [Virtual Slot Scheduler](Virtual-Slot-Scheduler) writes the timer slots for the Tariff Manager, so tariff-only grid charging no longer requires the automation workaround above. *Since 2.0.0-beta.16* it drives all six slots while there is something to do, and ticks Grid Charge only for a charge. It's a separate switch you enable explicitly — see that page for setup.
 
 ### Sell power during a discharge
 
@@ -340,6 +345,15 @@ The switch is only created when a price entity is configured. Go to **Configure*
 **Mode never activates even though price is correct**
 Check the **Tariff Price Quality** sensor. If it shows `unavailable`, the price data is not being received by HA — fix the price integration first. If it shows `stale`, update to 2.0.0-beta.7 or later, where the age check is off unless you turn it on, or raise *Price data max age* (e.g. to 1440).
 
+**Price Quality shows `not_found` after a restart**
+Before 2.0.0-rc.1, with Tariff Manager off, it stayed `not_found` until Tariff Manager was switched on, because the price helper loads after the integration. Since rc.1 it follows the price sensor whether Tariff Manager is on or not. If it still shows `not_found`, check the entity ID in Configure.
+
+**Discharging stopped at the minimum and didn't start again**
+That's intended (*since 2.0.0-beta.18*): once the battery reaches the minimum SOC, discharging doesn't restart until the next expensive period. See [Expensive-rate discharging](#expensive-rate-discharging).
+
+**Charging stays on after the battery reached the target**
+Also intended (*since 2.0.0-beta.17*): Tariff Manager stays in charge mode for the whole cheap period and the inverter holds the target. See [Cheap-rate charging](#cheap-rate-charging).
+
 **Tariff Manager kicks in but the battery doesn't charge from the grid**
 Tariff Manager only changes the current. The active timer slot must also have **Grid Charge** ticked, or use the Virtual Slot Scheduler. See the note at the top of this page.
 
@@ -347,7 +361,7 @@ Tariff Manager only changes the current. The active timer slot must also have **
 On 1.9.x the thresholds and currents changed on the device page, and the Tariff Manager switch, were kept in memory only. Set them in **Configure** instead, which is saved permanently. Since 2.0.0-beta.2 changes made on the device page are saved too.
 
 **Charging stops unexpectedly**
-Check the HA notification for the reason. The most common causes are: price rose above threshold, SOC reached the target, or price quality dropped.
+Check the HA notification for the reason. The most common causes are: price rose above threshold, the active schedule ended, or price quality dropped.
 
 **Normal current not restored after disabling**
 Since 2.0, a normal restart or reload restores the normal currents before the integration stops, and a failed restore is retried until it works. Only if Home Assistant stopped abruptly (crash, power cut) while a mode was active can a tariff current be left in place. Set it back via the number entity (`number.{prefix}_setting_charge_current` / `_discharge_current`).

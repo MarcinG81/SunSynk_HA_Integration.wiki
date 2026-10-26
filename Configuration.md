@@ -44,9 +44,10 @@ Add **every** inverter of a parallel group, master and slaves, in the serial fie
 
 - **Sends every setting change to the group's master.** A slave copies the master's settings and reverts any change made to it directly, so writing to it is pointless. An action called with a slave's serial goes to its master, and the slave shares the master's virtual slot schedule.
 - **Never mixes up installations.** *Since 2.0.0-beta.12:* with more than one parallel group in one integration entry, a slave is only routed to a master on its own plant. If it can't tell which master is the slave's, it doesn't redirect at all.
+- **Remembers the group through a bad read.** *Since 2.0.0-rc.1:* if reading one inverter's settings fails, its last confirmed role is kept until it reports a different one, so a slave never briefly becomes a write target of its own and the battery limit stays shared.
 - **Counts the whole group for limits.** Each inverter applies the same per-inverter current and sell power on its own, so a pair at 240 A draws 480 A from a shared battery, and a pair selling 12000 W each can put out 24 kW. Battery and export limits are shared between the inverters — see [Tariff Manager](Tariff-Manager#current-limits) and [Maximum export power](#maximum-export-power) below.
 
-If an inverter's role can't be read (e.g. a bad poll), nothing is redirected or dropped until it can.
+If an inverter's role has never been read yet (e.g. the first poll failed), nothing is redirected or dropped until it can be.
 
 ---
 
@@ -79,9 +80,14 @@ A field you clear stays cleared when you save (*fixed in 2.0.0-beta.9 and 1.9.12
 
 ## Admin-only control
 
-*Since 2.0.0-beta.11.* Off by default. When ticked, the control actions `sunsynk.force_charge`, `sunsynk.force_discharge`, `sunsynk.set_work_mode`, `sunsynk.set_virtual_slot` and `sunsynk.clear_virtual_slot` can only be run by Home Assistant administrators. Automations and scripts are unaffected. Only administrators can open Configure, so only they can change this.
+*Since 2.0.0-beta.11.* Off by default.
 
-It covers those actions only. The integration's number, switch and text entities follow Home Assistant's normal permissions.
+**Who may run the control actions** (`sunsynk.force_charge`, `sunsynk.force_discharge`, `sunsynk.set_work_mode`, `sunsynk.set_virtual_slot` and `sunsynk.clear_virtual_slot`):
+- Always a user who may control that inverter's entities, as with Home Assistant's own entity controls, so a read-only user can't change the inverter through an action (*since 2.0.0-beta.15 and 1.9.14*). Before, the actions didn't check the user at all unless this option was ticked: update, or tick the option on an older version.
+- With **Allow only administrators to use control actions** ticked, the user must also be an administrator.
+- Automations and scripts run without a user and are always allowed.
+
+Only administrators can open Configure, so only they can change this option. The integration's number, switch and text entities follow Home Assistant's normal permissions.
 
 ---
 
@@ -123,7 +129,7 @@ The new credentials are re-validated against the Sunsynk API before saving — i
 
 **Settings → Devices & Services → Sunsynk → (⋮) → Delete**
 
-This removes all entities and devices. Your HA history data is preserved. The auto-generated Lovelace dashboard is NOT automatically removed — delete it manually from Settings → Dashboards if needed.
+This removes all entities and devices. Your HA history data is preserved. A Sunsynk dashboard created by the **Create and maintain Sunsynk dashboard** option is NOT automatically removed — delete it manually from Settings → Dashboards if needed.
 
 ---
 
