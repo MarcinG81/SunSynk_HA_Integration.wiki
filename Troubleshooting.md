@@ -82,7 +82,7 @@ Since v1.6.17 you don't need to delete and re-add the integration. Go to **Setti
 These are **dynamic sensors** discovered on the first successful data fetch:
 - MPPT sensors (`pv_mppt_1_power`, etc.) — only created if the API returns MPPT data for your inverter
 - Phase sensors (`grid_phase_1_voltage`, etc.) — only for 3-phase inverters
-- Battery slot sensors (`battery_slot_1_soc`, etc.) — only if parallel battery packs report non-zero voltage
+- Battery 1 / Battery 2 sensors (`battery_1_soc`, etc.) — only if the Sunsynk cloud reports a non-zero voltage for that battery (`batteryVolt1` / `batteryVolt2`). On many setups it doesn't, even with two batteries in parallel, and the Sunsynk app's per-battery view (Equipment → Battery) comes from elsewhere: see [What's new in 2.1](Whats-New-in-2.1#per-battery-sensors)
 
 If the first data fetch failed, dynamic sensors are never registered. Fix the underlying issue (authentication, connectivity) and reload the integration. They will be created on the next successful fetch.
 

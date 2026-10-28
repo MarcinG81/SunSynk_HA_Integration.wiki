@@ -135,6 +135,8 @@ This removes all entities and devices. Your HA history data is preserved. A Suns
 
 ## API server selection
 
+*2.1 beta:* Deye inverters on a SOLARMAN / LSW logger report to Deye Cloud instead: choose **Deye Cloud** when adding the integration, see [What's new in 2.1](Whats-New-in-2.1#deye-cloud-inverters).
+
 | Inverter brand | API server |
 |---|---|
 | Sunsynk | `api.sunsynk.net` |

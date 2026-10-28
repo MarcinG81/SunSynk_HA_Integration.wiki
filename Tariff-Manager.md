@@ -1,5 +1,7 @@
 # Tariff Manager
 
+> **2.1 beta:** Tariff Manager can also plan each day by the prices ahead (charge in the cheapest, discharge in the dearest slots for a set number of kWh), and gets charge now / discharge now actions and an option to stop selling solar at a negative export price. See [What's new in 2.1](Whats-New-in-2.1).
+
 The Tariff Manager watches any Home Assistant electricity price sensor and automatically controls your battery's charge and discharge current based on configurable price thresholds. No automations needed — everything is configured through the HA UI.
 
 ---
@@ -180,7 +182,7 @@ Every inverter in a parallel group applies the same per-inverter current to one 
 
 ## Test mode
 
-*Since 2.0.0-beta.14.* Tick **Test mode: decide but don't change the inverter** in Configure. Tariff Manager then decides exactly as usual, and you can see it in **Tariff Mode** (including the `decisions` attribute), its notifications (titled "[Test mode] …") and the log ("Tariff (test mode) [serial]: would set …"), but it sends nothing to the inverter, and the Virtual Slot Scheduler ignores its decisions. Use it to check what your thresholds would do before letting them act on the battery. Suggested by pay4property ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)).
+*Since 2.0.0-beta.14.* Tick **Test mode: decide but don't change the inverter** in Configure. Tariff Manager then decides exactly as usual, and you can see it in **Tariff Mode** (including the `decisions` attribute), its notifications (titled "[Test mode] …") and the log ("Tariff (test mode) [serial]: would set …"), but it sends nothing to the inverter, and the Virtual Slot Scheduler ignores its decisions. Use it to check what your thresholds would do before letting them act on the battery. Suggested by pay4property ([#21](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/21)). *In 2.1.0-beta.4 and later*, each view of the generated dashboard also starts with a notice while test mode is on.
 
 ---
 

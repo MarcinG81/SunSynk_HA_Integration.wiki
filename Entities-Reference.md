@@ -62,12 +62,12 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_battery_discharge_current_limit` | Battery Discharge Current Limit | A | |
 | `sensor.{prefix}_battery_max_charge_current_limit` | Battery Max Charge Current Limit | A | |
 | `sensor.{prefix}_battery_max_discharge_current_limit` | Battery Max Discharge Current Limit | A | |
-| `sensor.{prefix}_battery_slot_1_soc` | Battery 1 SOC | % | Dynamic — only if second battery pack is connected |
-| `sensor.{prefix}_battery_slot_1_voltage` | Battery 1 Voltage | V | Dynamic |
-| `sensor.{prefix}_battery_slot_1_current` | Battery 1 Current | A | Dynamic |
-| `sensor.{prefix}_battery_slot_1_power` | Battery 1 Power | W | Dynamic |
-| `sensor.{prefix}_battery_slot_1_temperature` | Battery 1 Temperature | °C | Dynamic |
-| `sensor.{prefix}_battery_slot_2_*` | Battery 2 … | various | Dynamic — only if third battery pack present |
+| `sensor.{prefix}_battery_1_soc` | Battery 1 SOC | % | Dynamic: only when the cloud reports a non-zero `batteryVolt1` — see [per-battery sensors](Whats-New-in-2.1#per-battery-sensors) |
+| `sensor.{prefix}_battery_1_voltage` | Battery 1 Voltage | V | Dynamic |
+| `sensor.{prefix}_battery_1_current` | Battery 1 Current | A | Dynamic |
+| `sensor.{prefix}_battery_1_power` | Battery 1 Power | W | Dynamic |
+| `sensor.{prefix}_battery_1_temperature` | Battery 1 Temperature | °C | Dynamic |
+| `sensor.{prefix}_battery_2_*` | Battery 2 … | various | Dynamic: only when the cloud reports a non-zero `batteryVolt2` |
 
 ### Grid
 
@@ -395,7 +395,7 @@ Unlike every other entity in this integration, these read from and write to a **
 
 ## State classes and long-term statistics
 
-Entities with `state_class: total_increasing` (energy counters) are automatically included in HA's **Long-Term Statistics** and visible in the **Energy Dashboard**. You can use them in:
+Entities with `state_class: total_increasing` (energy counters) are automatically included in HA's **Long-Term Statistics** and visible in the **Energy Dashboard**. *In the 2.1 betas*, an impossible reading from the Sunsynk cloud (e.g. a total with its halves swapped) is kept out of them: see [What's new in 2.1](Whats-New-in-2.1#fixes). You can use them in:
 - **Settings → Energy** — configure your solar and grid entities for the energy dashboard
 - **History** — view historical data for any entity
 - **Statistics cards** in Lovelace — bar charts of daily/monthly totals

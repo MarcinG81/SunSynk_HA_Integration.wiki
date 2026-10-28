@@ -10,10 +10,13 @@ The Sunsynk Wi-Fi dongle **has no local API**. It communicates exclusively with 
 
 **2.0.0** (2026-10-26) is the current stable release (the latest 1.9.x is 1.9.18). Upgrading from 1.9.x? Take a Home Assistant backup first, and read [Installation: Upgrading from 1.9.x](Installation#upgrading-from-19x).
 
+**2.1.0-beta.4** (2026-10-28) is the latest 2.1 beta: Deye Cloud inverters, Tariff Manager planning by the prices ahead, charge now / discharge now actions, settings backup and restore, and impossible energy totals kept out of the Energy dashboard. See [What's new in 2.1](Whats-New-in-2.1).
+
 ## Pages
 
 | Page | Description |
 |---|---|
+| [What's new in 2.1](Whats-New-in-2.1) | What the 2.1 betas add: Deye Cloud, the price plan, charge / discharge now, backup and restore |
 | [Installation](Installation) | HACS and manual install steps |
 | [Configuration](Configuration) | Initial setup, the Configure options, and parallel systems |
 | [Solar Forecast](Solar-Forecast) | Predicted PV yield, irradiance and weather sensors |

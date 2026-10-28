@@ -1,0 +1,159 @@
+# What's new in 2.1 (beta)
+
+2.1 is in beta: the latest is **2.1.0-beta.4** (2026-10-28). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
+
+Coming from beta.1 with a parallel system and a daily kWh to buy or sell set? **Set it again for the whole system** (e.g. double it for a pair): since beta.2 the amount is for the whole system, not for each inverter.
+
+---
+
+## Deye Cloud inverters
+
+Deye inverters on a SOLARMAN / LSW logger report to **Deye Cloud**, not to Sunsynk Connect or Inteless, so they couldn't be added before ([#37](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/37)). Deye Cloud support is new and still being tested: reading works on a 17-inverter account, and the experimental controls have only been tried on one inverter so far.
+
+**Setup:** when adding the integration, choose **Deye Cloud** instead of Sunsynk. You need:
+
+| Field | What to enter |
+|---|---|
+| Data centre | The one shown on your developer app (EMEA / APAC is `eu`) |
+| App ID / App Secret | From your own free developer app at developer.deyecloud.com: sign in with your Deye Cloud account and create one |
+| Deye Cloud email or username | If the email is refused, try the username set in your Deye Cloud account settings |
+| Deye Cloud password | Only a hash of it is stored |
+| Company ID | Business accounts only; leave it empty for a personal account |
+| Refresh Interval | Deye loggers upload about every 5 minutes, so 300 s is a good value |
+
+Then pick the inverters from the account (microinverters on the account are listed too).
+
+**What you get:**
+- The same sensors as Sunsynk inverters, single- and three-phase, but **only those the model reports**, so nothing stays "Unknown". In testing that was 55 on a single-phase and 75 on a three-phase hybrid. Also from Deye Cloud: the external CT (meter) power, grid reactive power and generator power. A battery temperature of -100 °C (no sensor) is left out.
+- An inverter whose logger is offline is shown as offline. Deye Cloud keeps answering with its last values, so these aren't taken as current: Tariff Manager gets no SOC and a Repair is raised. **Last Cloud Update** shows when the inverter last reported.
+- **Experimental controls** (Configure → *Experimental: change settings through Deye Cloud*, off by default): work mode, energy pattern, battery max charge / discharge current and max sell power, on the inverters Deye Cloud lets you configure. Each change is a Deye Cloud order and waits until the inverter applies it. After a change, Home Assistant can show the previous value for a while, until Deye Cloud reports the new one.
+- **Not yet:** Tariff Manager and the Virtual Slot Scheduler don't drive Deye Cloud inverters, and the time-of-use table can't be changed. Deye Cloud's read of it has no Sell flags, so changing one slot would untick Sell on all of them.
+
+---
+
+## Tariff Manager: planning by the prices ahead
+
+*beta.1, reworked in beta.2 and beta.4* ([#40](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/40), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
+
+Instead of charging whenever the price is below the cheap threshold and discharging whenever it is above the expensive one, Tariff Manager can plan each day: it **charges in the cheapest** and **discharges in the dearest** slots, for as many kWh as you ask for. The thresholds stay as price limits, so nothing is planned at a price beyond them.
+
+**Configure:**
+
+| Option | What it is |
+|---|---|
+| Plan: import prices ahead | Entities with the coming import prices per slot, e.g. Octopus Energy's current and next day rates, or a Nord Pool sensor (and lookalikes) |
+| Plan: kWh to buy a day | How much to charge from the grid each day, **for the whole system**. Blank: buying isn't planned |
+| Plan: export prices ahead | Entities with the coming export prices per slot, e.g. Octopus Energy's export current and next day rates |
+| Plan: kWh to sell a day | How much to export from the battery each day, **for the whole system**. Blank: selling isn't planned |
+
+**How many slots:** the day's amount ÷ the power the whole system charges or discharges at. That power is what the Virtual Slot Scheduler writes into the timer slot, because a timer slot charges and discharges at the slot's power, whatever the battery current (*since beta.4*, tested on a three-phase parallel pair). Per inverter that's the rated power and, for selling, the inverter's share of the [Maximum export power](Configuration#maximum-export-power), times the inverters. Example: a pair of 12 kW inverters with a 12 kW export limit sells at 12 kW (6 kW each), so 10 kWh takes two half-hour slots. It charges at 24 kW. Until the rated power has been read, the Tariff Manager current × battery voltage is used instead.
+
+**When it plans:**
+- A day is planned once, when its prices appear (Agile about 16:00), and again if they change.
+- A day already under way when it's first planned only gets the share of its amount for the slots still ahead. The plan doesn't know what was exported earlier in the day, so a share of the day is the safe guess.
+- Plans are kept over a restart, so a restart doesn't plan the day again.
+
+**Entities** (only when that side of the plan is configured):
+
+| Entity | What it does |
+|---|---|
+| `number.…_tariff_plan_kwh_to_buy` / `…_to_sell` | **Tariff Plan kWh to Buy / to Sell**, 0–1000 kWh. Change the daily amounts from a dashboard or an automation (e.g. from the solar forecast) without Configure; 0 turns that side of the plan off |
+| `switch.…_tariff_price_plan` | **Tariff Price Plan**. Off pauses the plan, e.g. while a car charges: nothing planned charges or discharges. On again, the slots still ahead apply. Kept over a restart |
+
+The **Tariff Mode** sensor shows the plan in its attributes: `planned_slots`, `planned_power_kw` (the power it planned with) and `plan_paused`. So does the Tariff view of the [generated dashboard](Dashboard#tariff), in its **Price Plan** and **Planned Slots** cards.
+
+Charge now / discharge now (below) win over the plan while they run. When one ends, the plan takes over again.
+
+```yaml
+# Pause the price plan while the car charges (e.g. Intelligent Octopus Go)
+- alias: "Pause price plan while the car charges"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.car_charging
+  actions:
+    - action: "switch.turn_{{ 'off' if trigger.to_state.state == 'on' else 'on' }}"
+      target:
+        entity_id: switch.{prefix}_tariff_price_plan
+```
+
+---
+
+## Charge now / discharge now actions
+
+*beta.1, `power` on Charge Now since beta.4* ([#39](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/39), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
+
+| Action | Fields | What it does |
+|---|---|---|
+| `sunsynk.charge_now_start` | `serial`, optional `duration` (min), `current` (A), `target_soc` (%), `power` (W per inverter) | Charge now, from the grid if needed, up to the target SOC |
+| `sunsynk.charge_now_stop` | `serial` | Stop it; Tariff Manager decides by price again |
+| `sunsynk.discharge_now_start` | `serial`, optional `duration` (min), `current` (A), `min_soc` (%), `power` (W per inverter) | Discharge now, exporting, down to the minimum SOC |
+| `sunsynk.discharge_now_stop` | `serial` | Stop it |
+
+- They win over the price and the plan, and work with Tariff Manager **on or off**, but Tariff Manager has to be set up (a price entity and its currents in Configure). The Virtual Slot Scheduler must be on to charge from the grid or to export.
+- **Without a field**, the new Configure options apply (*Charge now: current / target SOC*, *Discharge now: current / minimum SOC / export power*), and without those, Tariff Manager's own values. Without `power`, charging uses the rated power, and discharging the maximum export power, else the rated power.
+- **`power` is the timer slot's power on each inverter.** On some inverters (e.g. three-phase) that's what the battery charges or discharges at, and the `current` is ignored. On others the current also limits it.
+- **Checks:** currents against the inverter and BMS limits; a charge power against the rated power; an export power against the rated power and the export limit.
+- **It ends** with the stop action, after the duration, at the minimum SOC (discharging), or when Tariff Manager is switched off or Home Assistant restarts. Everything is then put back.
+- The Tariff Mode sensor shows `manual_charge` / `manual_discharge` and when it ends.
+
+```yaml
+# Export 3 kW per inverter for an hour, down to 40 %
+- action: sunsynk.discharge_now_start
+  data:
+    serial: "{serial}"
+    duration: 60
+    min_soc: 40
+    power: 3000
+```
+
+---
+
+## Other Tariff Manager changes
+
+- **Stop selling solar at a negative export price** (Configure, off by default). Tariff Manager turns Solar Sell off while the export price is below zero, and back on afterwards. It only does this where Solar Sell was on, and remembers it over a restart. The Tariff Mode sensor lists the inverters it applies to. A negative import price needs nothing new: it is below any cheap threshold, so Tariff Manager already charges then.
+- **Test mode notice** (*beta.4*): while Tariff Manager is in [test mode](Tariff-Manager#test-mode), each view of the generated dashboard starts with a notice that nothing is written to the inverters.
+
+---
+
+## Settings backup and restore
+
+| Action | Fields | What it does |
+|---|---|---|
+| `sunsynk.backup_settings` | `serial` | Saves everything the inverter reports in its settings to `/config/sunsynk_backups/` |
+| `sunsynk.restore_settings` | `serial`, `file`, `dry_run` (default on) | Puts a backup back: only the settings the integration can write and check, and only those that differ. The dry run lists them first. Refused while Tariff Manager or the Virtual Slot Scheduler is driving the inverter |
+
+---
+
+## New entities
+
+| Entity | Unit | What it shows |
+|---|---|---|
+| Battery Energy | kWh | Energy in the battery now |
+| Battery Max Charge Power / Max Discharge Power | W | The current limits in force × battery voltage; also handy for Predbat |
+| Battery Time to Full / Time to Reserve | h | While charging / discharging |
+| System Work Mode (`select`) | | Selling First, Zero Export + Limit to Load Only, Limited to Home. Replaces the number, which is kept for existing automations but disabled on new installs |
+| Energy Mode (`select`) | | Battery First or Load First. The number is kept for existing automations, but off on new installs |
+| Tariff Plan kWh to Buy / to Sell, Tariff Price Plan | | See [the price plan](#tariff-manager-planning-by-the-prices-ahead) |
+
+`sunsynk.set_work_mode` and the work mode number accept 0–2 only: modes 3 ("Self Use") and 4 ("Time of Use") were listed but don't exist on Sunsynk / Deye inverters.
+
+---
+
+## Fixes
+
+- **Impossible energy totals are kept out of the Energy dashboard** (*beta.2, tightened in beta.3*, [#43](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/43)). The Sunsynk cloud sometimes reports a counter with its two halves swapped, e.g. a grid import total of 376 kWh as 24,680,000 kWh. Since 28 October 2026 it has done that on every reading for some accounts, and the Connect app shows the same figures. The energy counters now keep their last good value while a reading:
+  - rises faster than the inverters could manage: twice the rated power of the inverters in the parallel group, at least 16 kW, plus 1 kWh. A real rise above that is only taken later, once it fits;
+  - is a lifetime total going down (taken after an hour, so a replaced inverter isn't held back);
+  - is a daily counter dipping slightly. A daily, monthly or yearly counter falling to its reset is still taken.
+
+  The last good value is restored after a restart, and a warning in the log names each value ignored. Statistics that were already spoilt have to be fixed by hand: *Developer tools → Statistics*, find the sensor, and adjust the sum at the hours with the spike.
+- **The plant's ID is masked in the diagnostics file** (*beta.3*, `stationId` on the plant's tariff rates, [#44](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/44)).
+- **Serial numbers and firmware versions made only of digits** are shown exactly as reported, e.g. not "2301316667.0" or "0.0" ([#37](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/37)).
+
+---
+
+## Per-battery sensors
+
+**Battery 1 / Battery 2 SOC, Voltage, Current, Power and Temperature** sensors exist in 2.0 and 2.1. They are created only when the Sunsynk cloud reports a voltage for that battery (`batteryVolt1` / `batteryVolt2` in the battery data, which the diagnostics file shows). Many setups get none: the cloud reports those fields as 0 or empty, even with two batteries in parallel, and the battery sensors are for the bank as a whole.
+
+The Sunsynk Connect app's per-battery view (Equipment → Battery) is only for newer Sunsynk batteries (e.g. L5.1 / L5.3 IP65, G, W and X Series), and comes from a different part of the cloud, `/api/v1/batteries`. Reading that as well is being looked at in [#44](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/44).

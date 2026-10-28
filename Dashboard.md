@@ -93,6 +93,7 @@ When a price sensor is configured, it contains:
 - **Cheap-rate Charging** — threshold, charge current, normal current, target SOC (Number entities, editable inline)
 - **Peak-rate Discharging** — threshold, discharge current, normal current, minimum SOC (Number entities, editable inline)
 - **Tariff Mode & Battery SOC** — 24-hour history graph
+- *2.1 beta:* **Price Plan** (the Tariff Price Plan switch and the kWh to buy / sell numbers) and **Planned Slots**, when the [price plan](Whats-New-in-2.1#tariff-manager-planning-by-the-prices-ahead) is set up; and a test mode notice at the top of every view while Tariff Manager is in test mode
 
 The Price Quality entity's icon/state reflects both sensors when an [Export/Sell Price Sensor](Tariff-Manager#import-vs-export-price) *(since 1.9.0)* is also configured — see its attributes for the per-sensor breakdown.
 

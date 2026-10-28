@@ -16,6 +16,8 @@ The integration's actions (services). Each takes exactly one inverter `serial`; 
 | `sunsynk.set_virtual_slot` | `serial`, `slot_id`, `start`, `end`, `mode`, and optional `weekdays`, `current`, `target_soc`, `sell_power`, `priority`, `enabled` | Defines or replaces a virtual slot — see [Virtual Slot Scheduler](Virtual-Slot-Scheduler#sunsynkset_virtual_slot). |
 | `sunsynk.clear_virtual_slot` | `serial`, `slot_id` | Removes a virtual slot. |
 
+*2.1 beta* adds `charge_now_start` / `charge_now_stop`, `discharge_now_start` / `discharge_now_stop`, `backup_settings` and `restore_settings`: see [What's new in 2.1](Whats-New-in-2.1#charge-now--discharge-now-actions).
+
 - **Limits:** a current above the inverter's Max A or the battery's BMS limit (shared in a parallel group) is refused with the maximum in the message, and so is a virtual slot's sell power above what may be exported. See [Tariff Manager: Current limits](Tariff-Manager#current-limits).
 - **Permissions:** a user running an action must be allowed to control that inverter's entities, and with **Allow only administrators to use control actions** ticked must be an administrator. Automations and scripts are always allowed. See [Configuration: Admin-only control](Configuration#admin-only-control).
 - **Tariff Manager and the Virtual Slot Scheduler** set the same currents. A `force_charge` / `force_discharge` while one of them is active can be overwritten the next time it changes the current.
