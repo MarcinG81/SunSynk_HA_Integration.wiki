@@ -4,7 +4,11 @@
 
 1. Go to **Settings → Devices & Services → Add Integration**
 2. Search for **Sunsynk** and click it
-3. Fill in the setup form:
+3. *2.1 beta:* choose the cloud your inverters report to: **Sunsynk Connect / Inteless**, or **Deye Cloud** for Deye inverters on a SOLARMAN / LSW logger (see [What's new in 2.1](Whats-New-in-2.1#deye-cloud-inverters)). 2.0 goes straight to the form below.
+
+   ![Setup: which cloud do your inverters report to?](images/setup-menu.png)
+
+4. Fill in the setup form:
 
 | Field | Description |
 |---|---|
@@ -14,7 +18,7 @@
 | **Inverter Serial Number(s)** | Your inverter serial number. For multiple inverters, separate with semicolons: `SN123456;SN789012` |
 | **Refresh Interval (seconds)** | How often to poll the API. Default: `300` (5 minutes). Minimum: `60`. The Sunsynk cloud itself updates every ~5 minutes, so polling faster has no real benefit. |
 
-4. Click **Submit**. The integration will validate your credentials and create a device entry for each serial number.
+5. Click **Submit**. The integration will validate your credentials and create a device entry for each serial number.
 
 ---
 
@@ -71,6 +75,8 @@ You can change:
 - **Tariff Manager** fields — configure automatic charging/discharging based on electricity price (see [Tariff Manager](Tariff-Manager))
 - **Maximum export power, whole system (W)** — see [below](#maximum-export-power)
 - **Test mode** for Tariff Manager — *since 2.0.0-beta.14*, see [Tariff Manager](Tariff-Manager#test-mode)
+- *2.1 beta:* **Stop selling solar at a negative export price**, the **price plan** (prices ahead and kWh to buy / sell a day) and the **Charge now / Discharge now** defaults — see [What's new in 2.1](Whats-New-in-2.1#tariff-manager-planning-by-the-prices-ahead)
+- *2.1 beta, Deye Cloud entries:* **Experimental: change settings through Deye Cloud** — see [What's new in 2.1](Whats-New-in-2.1#deye-cloud-inverters)
 
 Saving options triggers a **full reload** of the integration (all entities briefly become unavailable during reload).
 

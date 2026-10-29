@@ -35,7 +35,7 @@ While the option is on, the dashboard is regenerated every time the integration 
 
 ### Overview
 
-*Screenshots are from a demo parallel pair, not a real installation.*
+*Screenshots are from demo systems, not a real installation.*
 
 ![Overview: power flow, battery, solar, grid, today's energy and Tariff Manager](images/dashboard-overview.png)
 
@@ -47,6 +47,8 @@ The main view. Uses `type: panel` for a full-width layout. Contains (top to bott
 - Grid import/export
 - Load consumption
 - Daily energy totals for each flow
+
+*2.1.0-beta.7:* the house is the cloud's load power (**Load Total Power**) and the grid box the grid power. Before, the house read 0 W whenever the cloud reported the inverter's or the grid's power as 0, and the grid box always read 0 W. Restart Home Assistant after updating, and the generated dashboard picks both up.
 
 **Quick Stats** — horizontal stack of four cards:
 - Battery gauge (colour-coded: green >60%, yellow >30%, red below)
@@ -86,14 +88,14 @@ All writable entities grouped logically:
 
 *Since v1.6.6.* Dedicated view for the [Tariff Manager](Tariff-Manager). Always present in the sidebar — if no **Import/Buy Price Sensor** is configured yet, it shows a markdown card linking directly to the integration's settings instead of empty cards.
 
-![Tariff tab](images/dashboard-tariff.png)
+![Tariff tab, from a 2.1 beta in test mode, with the price plan](images/dashboard-tariff.png)
 
 When a price sensor is configured, it contains:
 - **Tariff Manager** — enable switch, current mode, price quality
 - **Cheap-rate Charging** — threshold, charge current, normal current, target SOC (Number entities, editable inline)
 - **Peak-rate Discharging** — threshold, discharge current, normal current, minimum SOC (Number entities, editable inline)
 - **Tariff Mode & Battery SOC** — 24-hour history graph
-- *2.1 beta:* **Price Plan** (the Tariff Price Plan switch and the kWh to buy / sell numbers) and **Planned Slots**, when the [price plan](Whats-New-in-2.1#tariff-manager-planning-by-the-prices-ahead) is set up; and a test mode notice at the top of every view while Tariff Manager is in test mode
+- *2.1 beta:* **Price Plan** (the Tariff Price Plan switch and the kWh to buy / sell numbers) and **Planned Slots**, when the [price plan](Whats-New-in-2.1#tariff-manager-planning-by-the-prices-ahead) is set up; and a test mode notice at the top of every view but the Overview while Tariff Manager is in test mode
 
 The Price Quality entity's icon/state reflects both sensors when an [Export/Sell Price Sensor](Tariff-Manager#import-vs-export-price) *(since 1.9.0)* is also configured — see its attributes for the per-sensor breakdown.
 
@@ -126,7 +128,7 @@ The Power Flow Card is **bundled with this integration** — you do not need to 
 
 The card version bundled is **v7.3.3 by slipx06**. See the [original project](https://github.com/slipx06/sunsynk-power-flow-card) for full documentation on all card options.
 
-> **If you customise the card manually** (Option B/C below): the card expects specific numbered entity keys like `pv1_power_186`, `battery_soc_184`, `grid_power_169` — not plain names like `pv1_power`. The auto-generated dashboard already uses the correct keys (fixed in v1.6.16); if you copy the card config into your own dashboard, keep those numbered keys or the power flow diagram will silently fail to render.
+> **If you customise the card manually** (Option B/C below): the card expects specific numbered entity keys like `pv1_power_186`, `battery_soc_184`, `grid_power_169` — not plain names like `pv1_power`. The grid box shows `grid_ct_power_172` and the house `essential_power`: give them the grid power and the load power sensors, as the generated dashboard does since 2.1.0-beta.7. The auto-generated dashboard already uses the correct keys (fixed in v1.6.16); if you copy the card config into your own dashboard, keep those numbered keys or the power flow diagram will silently fail to render.
 
 ---
 

@@ -62,7 +62,11 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_battery_discharge_current_limit` | Battery Discharge Current Limit | A | |
 | `sensor.{prefix}_battery_max_charge_current_limit` | Battery Max Charge Current Limit | A | |
 | `sensor.{prefix}_battery_max_discharge_current_limit` | Battery Max Discharge Current Limit | A | |
-| `sensor.{prefix}_battery_1_soc` | Battery 1 SOC | % | Dynamic: only when the cloud reports a non-zero `batteryVolt1` — see [per-battery sensors](Whats-New-in-2.1#per-battery-sensors) |
+| `sensor.{prefix}_battery_energy` | Battery Energy | kWh | *2.1 beta.* Energy in the battery now |
+| `sensor.{prefix}_battery_max_charge_power` / `…_max_discharge_power` | Battery Max Charge / Discharge Power | W | *2.1 beta.* The current limits in force × battery voltage; also handy for Predbat |
+| `sensor.{prefix}_battery_time_to_full` / `…_time_to_reserve` | Battery Time to Full / to Reserve | h | *2.1 beta.* While charging / discharging |
+| `sensor.{prefix}_battery_pack_{n}_soc`, `…_soh`, `…_voltage`, `…_current`, `…_power`, `…_temperature`, `…_cycles` | Battery Pack N … | %, V, A, W, °C | *2.1 beta.* Dynamic: each Sunsynk battery bank (pack 1) and pack the cloud lists — see [Battery Pack sensors](Whats-New-in-2.1#battery-pack-sensors) |
+| `sensor.{prefix}_battery_1_soc` | Battery 1 SOC | % | Dynamic: only when the cloud reports a non-zero `batteryVolt1` — see [Battery 1 / Battery 2 sensors](Whats-New-in-2.1#battery-1--battery-2-sensors) |
 | `sensor.{prefix}_battery_1_voltage` | Battery 1 Voltage | V | Dynamic |
 | `sensor.{prefix}_battery_1_current` | Battery 1 Current | A | Dynamic |
 | `sensor.{prefix}_battery_1_power` | Battery 1 Power | W | Dynamic |
@@ -223,6 +227,8 @@ Changes are written to the inverter via the Sunsynk API. After writing, the inte
 | `number.{prefix}_setting_sys_work_mode` | System Work Mode | 0=Selling First, 1=Zero Export + Limit to Load Only, 2=Limited to Home. The entity accepts 0–4, but only 0–2 are modes the Sunsynk portal offers — see below |
 | `number.{prefix}_setting_batt_mode` | Battery Mode | The battery mode set on the inverter's battery page. What each value means isn't confirmed; some inverters with a lithium BMS report -1 |
 | `number.{prefix}_setting_energy_mode` | Energy Mode | 0=Battery priority, 1=Load priority |
+| `select.{prefix}_system_work_mode` | System Work Mode | *2.1 beta.* Selling First, Zero Export + Limit to Load Only, Limited to Home. The number above is kept for existing automations, but disabled on new installs, and accepts 0–2 only |
+| `select.{prefix}_energy_mode` | Energy Mode | *2.1 beta.* Battery First or Load First. The number above is kept for existing automations, but disabled on new installs |
 
 > **Work modes 3 and 4 don't exist.** Selling First (0), Zero Export + Limit to Load Only (1) and Limited to Home (2) are the three modes the Sunsynk portal offers, and 2 = Limited to Home is confirmed on real hardware. The entity and `sunsynk.set_work_mode` still accept 3 ("Self Use") and 4 ("Time of Use"), which were inferred from another project and never seen on a Sunsynk or Deye inverter: don't use them. ([#14](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/14))
 
@@ -343,6 +349,9 @@ All Tariff Manager thresholds and currents are exposed as writable Number entiti
 | `number.{prefix}_tariff_peak_discharge_current` | Tariff Peak Discharge Current | A | 0 – 300 | Discharge current during expensive rate |
 | `number.{prefix}_tariff_normal_discharge_current` | Tariff Normal Discharge Current | A | 0 – 300 | Discharge current restored when expensive rate ends |
 | `number.{prefix}_tariff_discharge_min_soc` | Tariff Discharge Min SOC | % | 0 – 100 | Stop discharging at this SOC |
+| `number.{prefix}_tariff_plan_kwh_to_buy` / `…_to_sell` | Tariff Plan kWh to Buy / to Sell | kWh | 0 – 1000 | *2.1 beta.* Only with the [price plan](Whats-New-in-2.1#tariff-manager-planning-by-the-prices-ahead); 0 turns that side off |
+
+*2.1 beta:* `switch.{prefix}_tariff_price_plan` (**Tariff Price Plan**) pauses the price plan while off.
 
 > Config entities are hidden by default in the entity list. They are visible on the device page and in the auto-generated dashboard's **Settings** view.
 

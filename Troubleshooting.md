@@ -82,7 +82,8 @@ Since v1.6.17 you don't need to delete and re-add the integration. Go to **Setti
 These are **dynamic sensors** discovered on the first successful data fetch:
 - MPPT sensors (`pv_mppt_1_power`, etc.) — only created if the API returns MPPT data for your inverter
 - Phase sensors (`grid_phase_1_voltage`, etc.) — only for 3-phase inverters
-- Battery 1 / Battery 2 sensors (`battery_1_soc`, etc.) — only if the Sunsynk cloud reports a non-zero voltage for that battery (`batteryVolt1` / `batteryVolt2`). On many setups it doesn't, even with two batteries in parallel, and the Sunsynk app's per-battery view (Equipment → Battery) comes from elsewhere: see [What's new in 2.1](Whats-New-in-2.1#per-battery-sensors)
+- Battery 1 / Battery 2 sensors (`battery_1_soc`, etc.) — only if the Sunsynk cloud reports a non-zero voltage for that battery (`batteryVolt1` / `batteryVolt2`). On many setups it doesn't, even with two batteries in parallel
+- *2.1 beta:* Battery Pack sensors (`battery_pack_1_soc`, etc.) — only for Sunsynk batteries the cloud lists under Equipment → Battery; batteries of other makes get none. See [Battery Pack sensors](Whats-New-in-2.1#battery-pack-sensors)
 
 If the first data fetch failed, dynamic sensors are never registered. Fix the underlying issue (authentication, connectivity) and reload the integration. They will be created on the next successful fetch.
 
@@ -126,6 +127,10 @@ Since 2.0 the generated dashboard is **off by default**. Open **Configure**, tic
 
 If it's on and still missing, the registration can fail if Lovelace's internal state is unusual. Check logs for `Sunsynk: dashboard` errors. Try reloading the integration. If it still doesn't appear, create the dashboard manually (see [Dashboard](Dashboard)).
 
+### The power flow shows 0 W for the house or the grid
+
+Fixed in 2.1.0-beta.7: the house is then the cloud's load power and the grid box the grid power. On 2.0, or on your own copy of the card, give `essential_power` the **Load Total Power** sensor and `grid_ct_power_172` the **Grid Power** sensor (see [Dashboard](Dashboard#sunsynk-power-flow-card)).
+
 ### Dashboard shows wrong entity IDs / entities missing
 
 The dashboard is generated from the entity registry at setup time. If entities were registered after the dashboard was generated (e.g. dynamic MPPT sensors appeared later), reload the integration to regenerate the dashboard.
@@ -138,6 +143,22 @@ The forecast cards are only included in the auto-generated dashboard when foreca
 2. Check that `sensor.solar_forecast_today` exists in **Settings → Entities**
 3. Reload the integration — **Settings → Devices & Services → Sunsynk → (⋮) → Reload**
 4. The dashboard will be regenerated including the forecast cards
+
+---
+
+## Deye Cloud issues (2.1 beta)
+
+### The email is refused
+
+Try the username set in your Deye Cloud account settings instead. Check the data centre is the one shown on your developer app (EMEA / APAC is `eu`), and that the App ID and App Secret were pasted without spaces.
+
+### No settings for some inverters
+
+Deye Cloud doesn't offer settings for every model: on the accounts tested, single-phase inverters answer "config point not supported" for all of them, even when the Deye Cloud app can change them. Those inverters get sensors only.
+
+### The inverter shows as offline
+
+Deye Cloud keeps answering with an offline logger's last values, so the integration doesn't take them as current: the inverter is shown as offline and a Repair is raised. **Last Cloud Update** shows when it last reported. Deye loggers upload about every 5 minutes, so a refresh interval below 300 s gives nothing newer.
 
 ---
 

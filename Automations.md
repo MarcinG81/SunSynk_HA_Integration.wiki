@@ -93,6 +93,26 @@ automation:
 
 ---
 
+### Battery packs drifting apart (2.1 beta)
+
+With [Battery Pack sensors](Whats-New-in-2.1#battery-pack-sensors) (Sunsynk batteries the cloud lists), pack 1 is the bank and the batteries are packs 2, 3, …:
+
+```yaml
+- alias: "Battery packs drifting apart"
+  triggers:
+    - trigger: template
+      value_template: >
+        {{ (states('sensor.{prefix}_battery_pack_2_soc') | float(0)
+            - states('sensor.{prefix}_battery_pack_3_soc') | float(0)) | abs > 5 }}
+      for: "00:10:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Battery packs have drifted more than 5 % apart"
+```
+
+---
+
 ## Grid and sell management
 
 ### Zero export at night

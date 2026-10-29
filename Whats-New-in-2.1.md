@@ -1,6 +1,6 @@
 # What's new in 2.1 (beta)
 
-2.1 is in beta: the latest is **2.1.0-beta.4** (2026-10-28). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
+2.1 is in beta: the latest is **2.1.0-beta.7** (2026-10-29). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
 
 Coming from beta.1 with a parallel system and a daily kWh to buy or sell set? **Set it again for the whole system** (e.g. double it for a pair): since beta.2 the amount is for the whole system, not for each inverter.
 
@@ -10,7 +10,9 @@ Coming from beta.1 with a parallel system and a daily kWh to buy or sell set? **
 
 Deye inverters on a SOLARMAN / LSW logger report to **Deye Cloud**, not to Sunsynk Connect or Inteless, so they couldn't be added before ([#37](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/37)). Deye Cloud support is new and still being tested: reading works on a 17-inverter account, and the experimental controls have only been tried on one inverter so far.
 
-**Setup:** when adding the integration, choose **Deye Cloud** instead of Sunsynk. You need:
+*Screenshots on this page are from a demo system, not a real installation.*
+
+**Setup:** when adding the integration, choose **Deye Cloud** instead of Sunsynk Connect / Inteless. You need:
 
 | Field | What to enter |
 |---|---|
@@ -22,6 +24,8 @@ Deye inverters on a SOLARMAN / LSW logger report to **Deye Cloud**, not to Sunsy
 | Refresh Interval | Deye loggers upload about every 5 minutes, so 300 s is a good value |
 
 Then pick the inverters from the account (microinverters on the account are listed too).
+
+![Setup: the Deye Cloud form](images/setup-deyecloud.png)
 
 **What you get:**
 - The same sensors as Sunsynk inverters, single- and three-phase, but **only those the model reports**, so nothing stays "Unknown". In testing that was 55 on a single-phase and 75 on a three-phase hybrid. Also from Deye Cloud: the external CT (meter) power, grid reactive power and generator power. A battery temperature of -100 °C (no sensor) is left out.
@@ -46,6 +50,8 @@ Instead of charging whenever the price is below the cheap threshold and discharg
 | Plan: export prices ahead | Entities with the coming export prices per slot, e.g. Octopus Energy's export current and next day rates |
 | Plan: kWh to sell a day | How much to export from the battery each day, **for the whole system**. Blank: selling isn't planned |
 
+![Configure: test mode, negative export price and the price plan](images/configure-tariff-21.png)
+
 **How many slots:** the day's amount ÷ the power the whole system charges or discharges at. That power is what the Virtual Slot Scheduler writes into the timer slot, because a timer slot charges and discharges at the slot's power, whatever the battery current (*since beta.4*, tested on a three-phase parallel pair). Per inverter that's the rated power and, for selling, the inverter's share of the [Maximum export power](Configuration#maximum-export-power), times the inverters. Example: a pair of 12 kW inverters with a 12 kW export limit sells at 12 kW (6 kW each), so 10 kWh takes two half-hour slots. It charges at 24 kW. Until the rated power has been read, the Tariff Manager current × battery voltage is used instead.
 
 **When it plans:**
@@ -61,6 +67,8 @@ Instead of charging whenever the price is below the cheap threshold and discharg
 | `switch.…_tariff_price_plan` | **Tariff Price Plan**. Off pauses the plan, e.g. while a car charges: nothing planned charges or discharges. On again, the slots still ahead apply. Kept over a restart |
 
 The **Tariff Mode** sensor shows the plan in its attributes: `planned_slots`, `planned_power_kw` (the power it planned with) and `plan_paused`. So does the Tariff view of the [generated dashboard](Dashboard#tariff), in its **Price Plan** and **Planned Slots** cards.
+
+![Tariff view: test mode notice, Price Plan and Planned Slots](images/dashboard-tariff.png)
 
 Charge now / discharge now (below) win over the plan while they run. When one ends, the plan takes over again.
 
@@ -80,7 +88,7 @@ Charge now / discharge now (below) win over the plan while they run. When one en
 
 ## Charge now / discharge now actions
 
-*beta.1, `power` on Charge Now since beta.4* ([#39](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/39), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
+*beta.1, `power` on Charge Now since beta.4, its description since beta.5* ([#39](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/39), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
 
 | Action | Fields | What it does |
 |---|---|---|
@@ -91,7 +99,7 @@ Charge now / discharge now (below) win over the plan while they run. When one en
 
 - They win over the price and the plan, and work with Tariff Manager **on or off**, but Tariff Manager has to be set up (a price entity and its currents in Configure). The Virtual Slot Scheduler must be on to charge from the grid or to export.
 - **Without a field**, the new Configure options apply (*Charge now: current / target SOC*, *Discharge now: current / minimum SOC / export power*), and without those, Tariff Manager's own values. Without `power`, charging uses the rated power, and discharging the maximum export power, else the rated power.
-- **`power` is the timer slot's power on each inverter.** On some inverters (e.g. three-phase) that's what the battery charges or discharges at, and the `current` is ignored. On others the current also limits it.
+- **`power` is the timer slot's power on each inverter.** On some inverters (e.g. three-phase) that's what the battery discharges at, and the `current` is ignored. On others the current also limits it. Charging from the grid can ignore both: a three-phase pair charged at its full 24 kW with a 1 kW slot ([#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42)).
 - **Checks:** currents against the inverter and BMS limits; a charge power against the rated power; an export power against the rated power and the export limit.
 - **It ends** with the stop action, after the duration, at the minimum SOC (discharging), or when Tariff Manager is switched off or Home Assistant restarts. Everything is then put back.
 - The Tariff Mode sensor shows `manual_charge` / `manual_discharge` and when it ends.
@@ -106,12 +114,16 @@ Charge now / discharge now (below) win over the plan while they run. When one en
     power: 3000
 ```
 
+The defaults in Configure:
+
+![Configure: Charge now / Discharge now defaults](images/configure-charge-discharge-now.png)
+
 ---
 
 ## Other Tariff Manager changes
 
 - **Stop selling solar at a negative export price** (Configure, off by default). Tariff Manager turns Solar Sell off while the export price is below zero, and back on afterwards. It only does this where Solar Sell was on, and remembers it over a restart. The Tariff Mode sensor lists the inverters it applies to. A negative import price needs nothing new: it is below any cheap threshold, so Tariff Manager already charges then.
-- **Test mode notice** (*beta.4*): while Tariff Manager is in [test mode](Tariff-Manager#test-mode), each view of the generated dashboard starts with a notice that nothing is written to the inverters.
+- **Test mode notice** (*beta.4*): while Tariff Manager is in [test mode](Tariff-Manager#test-mode), each view of the generated dashboard starts with a notice that nothing is written to the inverters. Not the Overview (*since beta.5*): it's a panel view, which shows only one card, so the notice took the power flow's place.
 
 ---
 
@@ -134,6 +146,7 @@ Charge now / discharge now (below) win over the plan while they run. When one en
 | System Work Mode (`select`) | | Selling First, Zero Export + Limit to Load Only, Limited to Home. Replaces the number, which is kept for existing automations but disabled on new installs |
 | Energy Mode (`select`) | | Battery First or Load First. The number is kept for existing automations, but off on new installs |
 | Tariff Plan kWh to Buy / to Sell, Tariff Price Plan | | See [the price plan](#tariff-manager-planning-by-the-prices-ahead) |
+| Battery Pack 1, 2… SOC, SOH, Voltage, Current, Power, Temperature, Cycles | | See [Battery Pack sensors](#battery-pack-sensors) |
 
 `sunsynk.set_work_mode` and the work mode number accept 0–2 only: modes 3 ("Self Use") and 4 ("Time of Use") were listed but don't exist on Sunsynk / Deye inverters.
 
@@ -149,11 +162,47 @@ Charge now / discharge now (below) win over the plan while they run. When one en
   The last good value is restored after a restart, and a warning in the log names each value ignored. Statistics that were already spoilt have to be fixed by hand: *Developer tools → Statistics*, find the sensor, and adjust the sum at the hours with the spike.
 - **The plant's ID is masked in the diagnostics file** (*beta.3*, `stationId` on the plant's tariff rates, [#44](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/44)).
 - **Serial numbers and firmware versions made only of digits** are shown exactly as reported, e.g. not "2301316667.0" or "0.0" ([#37](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/37)).
+- **The dashboard's power flow shows the house and the grid** (*beta.7*). The house read 0 W whenever the cloud reported the inverter's or the grid's power as 0, e.g. at night on the battery: it is now the cloud's load power (**Load Total Power**), as in the Sunsynk app. The grid box read 0 W whatever was imported or exported, as the card wasn't given the grid power for it. Restart Home Assistant after updating, and the generated dashboard picks both up.
+- **The Deye Cloud setup form** no longer says Deye Cloud inverters are read-only (*beta.7*): the experimental controls have been there since beta.1.
 
 ---
 
-## Per-battery sensors
+## Battery Pack sensors
 
-**Battery 1 / Battery 2 SOC, Voltage, Current, Power and Temperature** sensors exist in 2.0 and 2.1. They are created only when the Sunsynk cloud reports a voltage for that battery (`batteryVolt1` / `batteryVolt2` in the battery data, which the diagnostics file shows). Many setups get none: the cloud reports those fields as 0 or empty, even with two batteries in parallel, and the battery sensors are for the bank as a whole.
+*beta.6, voltage to 0.1 V and whole cycles since beta.7* ([#44](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/44))
 
-The Sunsynk Connect app's per-battery view (Equipment → Battery) is only for newer Sunsynk batteries (e.g. L5.1 / L5.3 IP65, G, W and X Series), and comes from a different part of the cloud, `/api/v1/batteries`. Reading that as well is being looked at in [#44](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/44).
+For **Sunsynk batteries** the cloud lists under Equipment → Battery in the Connect app or on sunsynk.net (newer Sunsynk batteries, e.g. L5.1 / L5.3 IP65, G, W and X Series), each bank and each pack behind it gets its own sensors, as the sunsynk.net battery page shows them:
+
+| Sensor | Unit | Notes |
+|---|---|---|
+| `sensor.{prefix}_battery_pack_{n}_soc` | % | The pack's own SOC |
+| `…_soh` | % | State of health, as the battery reports it |
+| `…_voltage` / `…_current` / `…_power` | V / A / W | Power and current negative while charging |
+| `…_temperature` | °C | |
+| `…_cycles` | | Packs only |
+
+- **Pack 1 is the bank** (`<inverter serial>M01`), then the packs behind it. With two batteries that's packs 2 and 3, and pack 1's current is their sum.
+- Only the fields a pack reports get a sensor: the bank has no cycles.
+- The list of banks and packs is read again every hour, the readings on every update. A failed read keeps the last readings and never holds up the rest.
+- **Batteries of other makes aren't listed**, so they get none. Their BMS still reports the bank as a whole to the inverter: Battery SOC, BMS SOC, voltage, current, temperature and limits.
+
+![Battery Pack sensors of a bank with two batteries](images/battery-pack-sensors.png)
+
+```yaml
+# Tell me when the two batteries drift more than 5 % apart
+- alias: "Battery packs drifting apart"
+  triggers:
+    - trigger: template
+      value_template: >
+        {{ (states('sensor.{prefix}_battery_pack_2_soc') | float(0)
+            - states('sensor.{prefix}_battery_pack_3_soc') | float(0)) | abs > 5 }}
+      for: "00:10:00"
+  actions:
+    - action: notify.notify
+      data:
+        message: "Battery packs have drifted more than 5 % apart"
+```
+
+### Battery 1 / Battery 2 sensors
+
+**Battery 1 / Battery 2 SOC, Voltage, Current, Power and Temperature** sensors exist in 2.0 and 2.1, for an inverter's second battery input. They are created only when the Sunsynk cloud reports a voltage for that battery (`batteryVolt1` / `batteryVolt2` in the battery data, which the diagnostics file shows). Many setups get none: the cloud reports those fields as 0 or empty, even with two batteries in parallel.

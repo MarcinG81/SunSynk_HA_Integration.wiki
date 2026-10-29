@@ -26,6 +26,10 @@ custom_components/sunsynk/
 ├── repairs.py           — Repair flows
 ├── helpers.py           — build_device_info() and shared helpers
 ├── dashboard.py         — build_dashboard() — generates Lovelace config dict (opt-in)
+├── select.py            — *2.1:* System Work Mode and Energy Mode selects
+├── price_plan.py        — *2.1:* reading prices ahead and picking the slots to buy and sell in
+├── battery_helpers.py   — *2.1:* Battery Energy, Max Charge / Discharge Power, Time to Full / Reserve
+├── backup.py            — *2.1:* settings backup and restore
 ├── services.yaml        — Action (service) definitions
 ├── strings.json         — UI strings (used by HA at dev time)
 ├── translations/
@@ -34,6 +38,7 @@ custom_components/sunsynk/
 │   ├── __init__.py
 │   ├── auth.py          — RSA login + OAuth2 token management
 │   └── client.py        — All API endpoint calls
+├── deyecloud/           — *2.1:* Deye Cloud client, coordinator and the mapping of its data onto Sunsynk's
 └── www/
     └── sunsynk-power-flow-card.js   — Bundled frontend card
 ```
@@ -115,6 +120,8 @@ The Sunsynk API uses a two-step authentication flow:
 | `async_get_flow_data` | `GET /api/v1/inverter/{sn}/flow` | `flow` |
 
 `async_get_plant_info` (`GET /api/v1/plant/{plantId}`, requires a `lan` query param the API otherwise rejects with a 400) is fetched separately, once `inverter.plant.id` is known — see `_async_update_data()` below.
+
+*2.1:* the Sunsynk batteries the cloud lists, for the Battery Pack sensors, are read separately too, into `coordinator.data[serial]["packs"]`: `GET /api/v1/batteries?invSn={sn}` (the banks, read again every hour), `GET /api/v1/batteries/{id}/slave` (each bank's packs, by the bank's numeric `id`) and `GET /api/v1/battery/{sn}/realtime` (each bank's and pack's readings, on every update). A failed read keeps the last readings.
 
 Writing a setting: `POST /api/v1/common/setting/{sn}/set` with the full settings-group payload — Sunsynk requires certain related keys to be written together or it treats the ones left out as blanked. See "Settings-group payload scoping" below for exactly which keys travel together: since 2.0.0-beta.6, the whole portal page, as the portal sends it.
 
@@ -232,7 +239,7 @@ The kWh calculation iterates over all hourly time slots, filters by date (today 
 
 ### Dynamic sensors
 
-`_build_dynamic_descriptions()` is called after each coordinator update via a listener callback. It inspects the live data to determine how many MPPT strings, phases and battery slots exist, then creates and registers new `SunsynkSensor` entities for any that haven't been seen before.
+`_build_dynamic_descriptions()` is called after each coordinator update via a listener callback. It inspects the live data to determine how many MPPT strings, phases, battery slots and (*2.1*) Battery Packs exist, then creates and registers new `SunsynkSensor` entities for any that haven't been seen before.
 
 ### Forecast sensors
 

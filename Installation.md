@@ -9,6 +9,8 @@ Before you install, make sure you have:
 3. Your **inverter serial number** — visible in the Sunsynk app under *Device → About* or in the web portal URL
 4. **No MFA on your Sunsynk account** — multi-factor authentication is not supported by the API. Disable it before setting up the integration.
 
+*2.1 beta:* for a Deye inverter on a SOLARMAN / LSW logger, which reports to **Deye Cloud** instead, you need a Deye Cloud account with the inverter on it and your own free developer app at [developer.deyecloud.com](https://developer.deyecloud.com/) for its App ID and App Secret. No serial number: the inverters are picked from the account. See [What's new in 2.1](Whats-New-in-2.1#deye-cloud-inverters).
+
 ---
 
 ## Option A — HACS (recommended)
