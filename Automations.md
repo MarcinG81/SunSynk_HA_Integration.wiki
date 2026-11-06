@@ -362,6 +362,52 @@ automation:
           value: 50
 ```
 
+### Charge the battery while the car charges
+
+Charges the battery from the grid during the same cheap slots as an EV charger, with no change to your own timer ([#47](https://github.com/MarcinG81/SunSynk_HA_Integration/discussions/47)). This example uses an Ohme charger. Turn on the **Virtual Slot Scheduler** switch first: it's on the inverter's device page in Home Assistant, not on the Sunsynk portal. While no virtual slot is defined, it leaves your timer as it is.
+
+```yaml
+- alias: "Charge the battery while the car charges"
+  mode: restart
+  triggers:
+    - trigger: state
+      entity_id: sensor.ohme_home_pro_status   # your charger's status entity
+      to: charging
+      id: start
+    - trigger: state
+      entity_id: sensor.ohme_home_pro_status
+      from: charging
+      id: stop
+  actions:
+    - choose:
+        - conditions:
+            - condition: trigger
+              id: start
+          sequence:
+            - action: sunsynk.set_virtual_slot
+              data:
+                serial: "{serial}"
+                slot_id: 1
+                mode: charge
+                start: "{{ now().strftime('%H:%M') }}"
+                end: "{{ (now() + timedelta(hours=6)).strftime('%H:%M') }}"
+                target_soc: 100
+        - conditions:
+            - condition: trigger
+              id: stop
+          sequence:
+            - action: sunsynk.clear_virtual_slot
+              data:
+                serial: "{serial}"
+                slot_id: 1
+```
+
+- When the charger stops, the slot is removed and your own timer comes back. The 6-hour end is only a safety net in case the stop is missed, e.g. while Home Assistant restarts.
+- Use whichever entity of your charger best shows that a cheap slot is running. With a binary sensor, trigger on `on` and `off` instead.
+- Expect a minute or two before the inverter starts or stops: writes go through the cloud.
+- Add `current` (A) to cap how fast the battery charges, e.g. to stay within the house supply while the car charges too.
+- A Tariff Manager price decision wins over a virtual slot while it's active.
+
 ### React to Tariff Manager mode changes
 
 Trigger other automations when the Tariff Manager changes mode:
