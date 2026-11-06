@@ -75,7 +75,7 @@ You can change:
 - **Tariff Manager** fields — configure automatic charging/discharging based on electricity price (see [Tariff Manager](Tariff-Manager))
 - **Maximum export power, whole system (W)** — see [below](#maximum-export-power)
 - **Test mode** for Tariff Manager — *since 2.0.0-beta.14*, see [Tariff Manager](Tariff-Manager#test-mode)
-- *2.1 beta:* **Stop selling solar at a negative export price**, the **price plan** (prices ahead and kWh to buy / sell a day) and the **Charge now / Discharge now** defaults — see [What's new in 2.1](Whats-New-in-2.1#tariff-manager-planning-by-the-prices-ahead)
+- *2.1 beta:* **Stop selling solar at a negative export price**, the **price plan** (prices ahead, kWh to buy / sell a day and times to leave out) and the **Charge now / Discharge now** defaults — see [What's new in 2.1](Whats-New-in-2.1#tariff-manager-planning-by-the-prices-ahead)
 - *2.1 beta, Deye Cloud entries:* **Experimental: change settings through Deye Cloud** — see [What's new in 2.1](Whats-New-in-2.1#deye-cloud-inverters)
 
 Saving options triggers a **full reload** of the integration (all entities briefly become unavailable during reload).

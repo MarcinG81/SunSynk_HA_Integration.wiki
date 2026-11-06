@@ -1,6 +1,6 @@
 # What's new in 2.1 (beta)
 
-2.1 is in beta: the latest is **2.1.0-beta.7** (2026-10-29). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
+2.1 is in beta: the latest is **2.1.0-beta.10** (2026-11-06). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
 
 Coming from beta.1 with a parallel system and a daily kWh to buy or sell set? **Set it again for the whole system** (e.g. double it for a pair): since beta.2 the amount is for the whole system, not for each inverter.
 
@@ -37,7 +37,7 @@ Then pick the inverters from the account (microinverters on the account are list
 
 ## Tariff Manager: planning by the prices ahead
 
-*beta.1, reworked in beta.2 and beta.4* ([#40](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/40), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
+*beta.1, reworked in beta.2 and beta.4, times to leave out since beta.9* ([#40](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/40), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
 
 Instead of charging whenever the price is below the cheap threshold and discharging whenever it is above the expensive one, Tariff Manager can plan each day: it **charges in the cheapest** and **discharges in the dearest** slots, for as many kWh as you ask for. The thresholds stay as price limits, so nothing is planned at a price beyond them.
 
@@ -49,15 +49,19 @@ Instead of charging whenever the price is below the cheap threshold and discharg
 | Plan: kWh to buy a day | How much to charge from the grid each day, **for the whole system**. Blank: buying isn't planned |
 | Plan: export prices ahead | Entities with the coming export prices per slot, e.g. Octopus Energy's export current and next day rates |
 | Plan: kWh to sell a day | How much to export from the battery each day, **for the whole system**. Blank: selling isn't planned |
+| Plan: never buy between / Plan: never sell between | *beta.9.* Times that side of the plan leaves out, e.g. `23:30-05:30`. A window may cross midnight. Blank: none |
 
 ![Configure: test mode, negative export price and the price plan](images/configure-tariff-21.png)
 
 **How many slots:** the day's amount ÷ the power the whole system charges or discharges at. That power is what the Virtual Slot Scheduler writes into the timer slot, because a timer slot charges and discharges at the slot's power, whatever the battery current (*since beta.4*, tested on a three-phase parallel pair). Per inverter that's the rated power and, for selling, the inverter's share of the [Maximum export power](Configuration#maximum-export-power), times the inverters. Example: a pair of 12 kW inverters with a 12 kW export limit sells at 12 kW (6 kW each), so 10 kWh takes two half-hour slots. It charges at 24 kW. Until the rated power has been read, the Tariff Manager current × battery voltage is used instead.
 
 **When it plans:**
-- A day is planned once, when its prices appear (Agile about 16:00), and again if they change.
+- A day is planned once, when its prices appear (Agile about 16:00), and again if they change, or if its amount or a time to leave out does.
+- A day planned again keeps the slots that have already started, and only the rest of the amount is planned in the slots ahead (*since beta.8*). Until then the evening's discharge could stop early when the next day's prices came in.
 - A day already under way when it's first planned only gets the share of its amount for the slots still ahead. The plan doesn't know what was exported earlier in the day, so a share of the day is the safe guess.
 - Plans are kept over a restart, so a restart doesn't plan the day again.
+
+**Times to leave out** (*beta.9*, suggested by pay4property): charging comes first on the inverter, so a sale planned in the battery's charge times is lost and the day's amount isn't sold. Enter those times in *Plan: never sell between*, and the plan picks the dearest slots outside them instead. A slot with any minute inside the window is left out. When both plans are on, the slots planned for buying are always left out of selling, without a window.
 
 **Entities** (only when that side of the plan is configured):
 
@@ -146,7 +150,7 @@ The defaults in Configure:
 | System Work Mode (`select`) | | Selling First, Zero Export + Limit to Load Only, Limited to Home. Replaces the number, which is kept for existing automations but disabled on new installs |
 | Energy Mode (`select`) | | Battery First or Load First. The number is kept for existing automations, but off on new installs |
 | Tariff Plan kWh to Buy / to Sell, Tariff Price Plan | | See [the price plan](#tariff-manager-planning-by-the-prices-ahead) |
-| Battery Pack 1, 2… SOC, SOH, Voltage, Current, Power, Temperature, Cycles | | See [Battery Pack sensors](#battery-pack-sensors) |
+| Battery Pack 1, 2… SOC, SOH, Voltage, Current, Power, Temperature, Cycles, Cell Voltage Max / Min / Difference, BMS Warning 1/2, BMS Fault 1/2 | | See [Battery Pack sensors](#battery-pack-sensors) |
 
 `sunsynk.set_work_mode` and the work mode number accept 0–2 only: modes 3 ("Self Use") and 4 ("Time of Use") were listed but don't exist on Sunsynk / Deye inverters.
 
@@ -154,6 +158,7 @@ The defaults in Configure:
 
 ## Fixes
 
+- **A discharge could be left on after a reload** (*beta.8*, [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42)). Reloading the integration, by hand or by saving Configure, puts your own timer back, but the cloud can answer with the discharge layout for a while, and that was taken as your timer. The timer put back is now checked after the reload, and written again if the inverter doesn't have it, also with the Virtual Slot Scheduler off.
 - **Impossible energy totals are kept out of the Energy dashboard** (*beta.2, tightened in beta.3*, [#43](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/43)). The Sunsynk cloud sometimes reports a counter with its two halves swapped, e.g. a grid import total of 376 kWh as 24,680,000 kWh. Since 28 October 2026 it has done that on every reading for some accounts, and the Connect app shows the same figures. The energy counters now keep their last good value while a reading:
   - rises faster than the inverters could manage: twice the rated power of the inverters in the parallel group, at least 16 kW, plus 1 kWh. A real rise above that is only taken later, once it fits;
   - is a lifetime total going down (taken after an hour, so a replaced inverter isn't held back);
@@ -169,7 +174,7 @@ The defaults in Configure:
 
 ## Battery Pack sensors
 
-*beta.6, voltage to 0.1 V and whole cycles since beta.7* ([#44](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/44))
+*beta.6, voltage to 0.1 V and whole cycles since beta.7, cell voltages and BMS codes since beta.10* ([#44](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/44), [#48](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/48))
 
 For **Sunsynk batteries** the cloud lists under Equipment → Battery in the Connect app or on sunsynk.net (newer Sunsynk batteries, e.g. L5.1 / L5.3 IP65, G, W and X Series), each bank and each pack behind it gets its own sensors, as the sunsynk.net battery page shows them:
 
@@ -180,9 +185,13 @@ For **Sunsynk batteries** the cloud lists under Equipment → Battery in the Con
 | `…_voltage` / `…_current` / `…_power` | V / A / W | Power and current negative while charging |
 | `…_temperature` | °C | |
 | `…_cycles` | | Packs only |
+| `…_cell_voltage_max` / `…_cell_voltage_min` / `…_cell_voltage_difference` | V | *beta.10, diagnostic.* Packs only. The highest and lowest cell voltage in the pack, and the gap between them |
+| `…_bms_warning_1` / `…_bms_warning_2` / `…_bms_fault_1` / `…_bms_fault_2` | code | *beta.10, diagnostic.* The BMS's raw codes: `0` is clear |
 
 - **Pack 1 is the bank** (`<inverter serial>M01`), then the packs behind it. With two batteries that's packs 2 and 3, and pack 1's current is their sum.
-- Only the fields a pack reports get a sensor: the bank has no cycles.
+- Only the fields a pack reports get a sensor: the bank has no cycles or cell voltages.
+- **Cell voltages are only as fine as the cloud reports them.** Whether that's fine enough for the difference to show a weak cell is still to be confirmed on a real battery. The cloud gives no voltage for each cell.
+- **The cloud gives no meaning for a BMS code**, so only the number is shown. A code that comes and goes between two updates may not be seen.
 - The list of banks and packs is read again every hour, the readings on every update. A failed read keeps the last readings and never holds up the rest.
 - **Batteries of other makes aren't listed**, so they get none. Their BMS still reports the bank as a whole to the inverter: Battery SOC, BMS SOC, voltage, current, temperature and limits.
 

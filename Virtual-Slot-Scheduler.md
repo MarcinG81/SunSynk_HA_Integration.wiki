@@ -41,6 +41,7 @@
 - **Checks what the inverter really has** (*2.0.0-beta.18*). A slot the inverter reports differently once a write is confirmed is written again, at most three times for the same window. After putting your own timer back it checks the inverter reports it, never takes its own slots for yours (also after a restart), and shows a notification if your timer can't be put back. ([#36](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/36))
 - **Restart while standing by** (*2.0.0-rc.1*). It saves whether it had actually taken the slots over. Restarted while standing by, it takes the timer the inverter has, so a change made in the app meanwhile isn't overwritten by an older copy.
 - **Currents to put back are tracked per direction** (*2.0.0-rc.1*), also across a restart: a charge window's current stays the scheduler's to put back when a price discharge starts.
+- **Reload during a discharge** (*2.1.0-beta.8*). The timer put back on a reload is checked once the integration is up again, and written again if the inverter doesn't have it, also with the scheduler off. Before, the cloud's delayed answer could be taken as your timer, and the discharge stayed on.
 
 ## The problem this solves
 
