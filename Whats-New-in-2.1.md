@@ -1,6 +1,6 @@
 # What's new in 2.1 (beta)
 
-2.1 is in beta: the latest is **2.1.0-beta.10** (2026-11-06). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
+2.1 is in beta: the latest is **2.1.0-beta.11** (2026-11-08). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
 
 Coming from beta.1 with a parallel system and a daily kWh to buy or sell set? **Set it again for the whole system** (e.g. double it for a pair): since beta.2 the amount is for the whole system, not for each inverter.
 
@@ -150,7 +150,7 @@ The defaults in Configure:
 | System Work Mode (`select`) | | Selling First, Zero Export + Limit to Load Only, Limited to Home. Replaces the number, which is kept for existing automations but disabled on new installs |
 | Energy Mode (`select`) | | Battery First or Load First. The number is kept for existing automations, but off on new installs |
 | Tariff Plan kWh to Buy / to Sell, Tariff Price Plan | | See [the price plan](#tariff-manager-planning-by-the-prices-ahead) |
-| Battery Pack 1, 2… SOC, SOH, Voltage, Current, Power, Temperature, Cycles, Cell Voltage Max / Min / Difference, BMS Warning 1/2, BMS Fault 1/2 | | See [Battery Pack sensors](#battery-pack-sensors) |
+| Battery Pack 1, 2… SOC, SOH, Voltage, Current, Power, Temperature, Cycles, Cell Voltage Max / Min / Difference, BMS Warning 1/2, BMS Fault 1/2, Battery Warning | | See [Battery Pack sensors](#battery-pack-sensors) |
 
 `sunsynk.set_work_mode` and the work mode number accept 0–2 only: modes 3 ("Self Use") and 4 ("Time of Use") were listed but don't exist on Sunsynk / Deye inverters.
 
@@ -190,8 +190,9 @@ For **Sunsynk batteries** the cloud lists under Equipment → Battery in the Con
 
 - **Pack 1 is the bank** (`<inverter serial>M01`), then the packs behind it. With two batteries that's packs 2 and 3, and pack 1's current is their sum.
 - Only the fields a pack reports get a sensor: the bank has no cycles or cell voltages.
-- **Cell voltages are only as fine as the cloud reports them.** Whether that's fine enough for the difference to show a weak cell is still to be confirmed on a real battery. The cloud gives no voltage for each cell.
+- **Cell voltages have been seen in 0.1 V steps**, so the difference only shows a large gap, not a small imbalance. The cloud gives no voltage for each cell.
 - **The cloud gives no meaning for a BMS code**, so only the number is shown. A code that comes and goes between two updates may not be seen.
+- **Battery Warning** (`sensor.{prefix}_battery_warning`, *beta.11, diagnostic*) is the inverter's own battery warning code from its settings, one per inverter, when the cloud reports it. It's a separate code from the packs' BMS Warning 1/2: a code 64 was seen there while the Sunsynk portal and app showed nothing. `0` is clear.
 - The list of banks and packs is read again every hour, the readings on every update. A failed read keeps the last readings and never holds up the rest.
 - **Batteries of other makes aren't listed**, so they get none. Their BMS still reports the bank as a whole to the inverter: Battery SOC, BMS SOC, voltage, current, temperature and limits.
 

@@ -66,6 +66,7 @@ In the tables below, `{prefix}` represents your inverter's entity ID prefix (e.g
 | `sensor.{prefix}_battery_max_charge_power` / `…_max_discharge_power` | Battery Max Charge / Discharge Power | W | *2.1 beta.* The current limits in force × battery voltage; also handy for Predbat |
 | `sensor.{prefix}_battery_time_to_full` / `…_time_to_reserve` | Battery Time to Full / to Reserve | h | *2.1 beta.* While charging / discharging |
 | `sensor.{prefix}_battery_pack_{n}_soc`, `…_soh`, `…_voltage`, `…_current`, `…_power`, `…_temperature`, `…_cycles`, `…_cell_voltage_max`, `…_cell_voltage_min`, `…_cell_voltage_difference`, `…_bms_warning_1`, `…_bms_warning_2`, `…_bms_fault_1`, `…_bms_fault_2` | Battery Pack N … | %, V, A, W, °C, code | *2.1 beta.* Dynamic: each Sunsynk battery bank (pack 1) and pack the cloud lists — see [Battery Pack sensors](Whats-New-in-2.1#battery-pack-sensors) |
+| `sensor.{prefix}_battery_warning` | Battery Warning | code | *2.1 beta.* Diagnostic, when the cloud reports it: the inverter's own battery warning code. `0` is clear — see [Battery Pack sensors](Whats-New-in-2.1#battery-pack-sensors) |
 | `sensor.{prefix}_battery_1_soc` | Battery 1 SOC | % | Dynamic: only when the cloud reports a non-zero `batteryVolt1` — see [Battery 1 / Battery 2 sensors](Whats-New-in-2.1#battery-1--battery-2-sensors) |
 | `sensor.{prefix}_battery_1_voltage` | Battery 1 Voltage | V | Dynamic |
 | `sensor.{prefix}_battery_1_current` | Battery 1 Current | A | Dynamic |
