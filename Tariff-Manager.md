@@ -168,6 +168,27 @@ Every inverter in a parallel group applies the same per-inverter current to one 
 
 > **"My discharge current shows 1040"** — with a BMS connected, some inverters (e.g. a Deye parallel master) report the BMS's own limits in the `chargeCurrent` / `dischargeCurrent` fields and keep putting them back, so a value you write snaps straight back. That number isn't a setting you made, and the limit that actually applies is the inverter's Max A.
 
+### Grid charge rate: Grid Charge Current
+
+How fast the battery charges **from the grid** is set by **Grid Charge Current** (`number.<name>_setting_grid_charge_current`, `sdBatteryCurrent`), in Configuration on the device page and in the Sunsynk app's battery settings as "Grid Charge Amps". Charge Now, the price plan's `current` / `power` and Slot 1 Power don't change the grid charge rate. Set Grid Charge Current yourself. Max A (`batteryMaxCurrentCharge`) also limits charging from the panels, so lowering it to slow grid charging also slows solar charging. ([#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
+
+It's **battery-side (DC) amps per inverter**, not grid-side AC amps, and in a parallel group every inverter applies it:
+
+> battery charge power ≈ amps × battery voltage (~52 V) × number of inverters
+
+So for a target power: amps ≈ kW × 1000 ÷ 52 ÷ number of inverters. For 5 kW into the battery from one inverter, about 96 A; from a parallel pair, about 48 A.
+
+**Measured on a 3-phase parallel pair (#42)** (house load about 2.1 kW, solar about 0.5 kW, so the battery got about 1.6 kW less than the grid supplied):
+
+| Grid Charge Current | From the grid | Into the battery | 2 × A × 52 V |
+|---|---|---|---|
+| 20 A | 3.8 kW | ~2.2 kW | 2.1 kW |
+| 40 A | 5.9 kW | ~4.3 kW | 4.2 kW |
+| 100 A | 12.4 kW | ~10.8 kW | 10.4 kW |
+| 200 A | 23.8 kW | ~22.2 kW | 20.8 kW |
+
+At higher currents the battery gets a little more than the formula says, because its voltage rises as it charges.
+
 ---
 
 ## Safety behaviour
