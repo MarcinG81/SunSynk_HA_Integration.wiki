@@ -109,6 +109,7 @@ Only administrators can open Configure, so only they can change this option. The
   - Tariff Manager with the Virtual Slot Scheduler off, which only changes currents.
 - **Idle and charge slots are never capped by it.** Their power is also what the battery may supply to the house, so capping them would push the house onto the grid.
 - A slot's power is everything the inverter puts out, house plus export, so actual export is this figure minus what the house is using.
+- **Max Sell Power doesn't limit a battery discharge.** Tested on a parallel pair: with 6 kW selling slots on each inverter, lowering Max Sell Power from 12 kW to 500 W left the export at about 11 kW. For battery export, the slot power, set through this option, is the only cap. ([#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
 
 *Since 2.0.0-beta.14*, the field's description in Configure shows how the saved value splits, e.g. "2 inverter(s) per group, so the saved value is 5500 W per inverter" (a form can't recalculate while you type), and the **Export Power Limit** sensor shows the limit and the inverters' own totals.
 
