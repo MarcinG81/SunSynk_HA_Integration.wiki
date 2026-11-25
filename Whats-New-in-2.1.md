@@ -1,6 +1,6 @@
 # What's new in 2.1 (beta)
 
-2.1 is in beta: the latest is **2.1.0-beta.11** (2026-11-08). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
+2.1 is in beta: the latest is **2.1.0-beta.12** (2026-11-25). In HACS, turn on **Show beta versions** for this integration to see it. Everything on this page is in the betas only. The current stable release is 2.0.0, and the rest of this wiki describes 2.0.0. The [changelog](https://github.com/MarcinG81/SunSynk_HA_Integration/blob/feat/2.1-deyecloud/CHANGELOG.md) lists every change in each beta.
 
 Coming from beta.1 with a parallel system and a daily kWh to buy or sell set? **Set it again for the whole system** (e.g. double it for a pair): since beta.2 the amount is for the whole system, not for each inverter.
 
@@ -37,7 +37,7 @@ Then pick the inverters from the account (microinverters on the account are list
 
 ## Tariff Manager: planning by the prices ahead
 
-*beta.1, reworked in beta.2 and beta.4, times to leave out since beta.9* ([#40](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/40), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
+*beta.1, reworked in beta.2 and beta.4, times to leave out since beta.9, 0 kWh and the settings it needs since beta.12* ([#40](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/40), [#42](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/42))
 
 Instead of charging whenever the price is below the cheap threshold and discharging whenever it is above the expensive one, Tariff Manager can plan each day: it **charges in the cheapest** and **discharges in the dearest** slots, for as many kWh as you ask for. The thresholds stay as price limits, so nothing is planned at a price beyond them.
 
@@ -46,17 +46,19 @@ Instead of charging whenever the price is below the cheap threshold and discharg
 | Option | What it is |
 |---|---|
 | Plan: import prices ahead | Entities with the coming import prices per slot, e.g. Octopus Energy's current and next day rates, or a Nord Pool sensor (and lookalikes) |
-| Plan: kWh to buy a day | How much to charge from the grid each day, **for the whole system**. Blank: buying isn't planned |
+| Plan: kWh to buy a day | How much to charge from the grid each day, **for the whole system**. Blank: buying isn't planned. 0: nothing is bought that day (*beta.12*) |
 | Plan: export prices ahead | Entities with the coming export prices per slot, e.g. Octopus Energy's export current and next day rates |
-| Plan: kWh to sell a day | How much to export from the battery each day, **for the whole system**. Blank: selling isn't planned |
+| Plan: kWh to sell a day | How much to export from the battery each day, **for the whole system**. Blank: selling isn't planned. 0: nothing is sold that day (*beta.12*) |
 | Plan: never buy between / Plan: never sell between | *beta.9.* Times that side of the plan leaves out, e.g. `23:30-05:30`. A window may cross midnight. Blank: none |
 
 ![Configure: test mode, negative export price and the price plan](images/configure-tariff-21.png)
 
+**Each side of the plan needs its Tariff Manager settings** (*beta.12*): buying the cheap threshold, cheap charge current and normal charge current; selling the expensive threshold, peak discharge current and normal discharge current. The plan acts through them, and before, a plan without them showed its slots as planned but never charged or sold. Configure now says what's missing.
+
 **How many slots:** the day's amount ÷ the power the whole system charges or discharges at. That power is what the Virtual Slot Scheduler writes into the timer slot, because a timer slot charges and discharges at the slot's power, whatever the battery current (*since beta.4*, tested on a three-phase parallel pair). Per inverter that's the rated power and, for selling, the inverter's share of the [Maximum export power](Configuration#maximum-export-power), times the inverters. Example: a pair of 12 kW inverters with a 12 kW export limit sells at 12 kW (6 kW each), so 10 kWh takes two half-hour slots. It charges at 24 kW. Until the rated power has been read, the Tariff Manager current × battery voltage is used instead.
 
 **When it plans:**
-- A day is planned once, when its prices appear (Agile about 16:00), and again if they change, or if its amount or a time to leave out does.
+- A day is planned once, when its prices appear (Agile about 16:00), and again if they change, or if its amount, a time to leave out, a price threshold, the maximum export power or the rated power does (*the last three since beta.12*). Before, raising the sell threshold left slots below the new one planned.
 - A day planned again keeps the slots that have already started, and only the rest of the amount is planned in the slots ahead (*since beta.8*). Until then the evening's discharge could stop early when the next day's prices came in.
 - A day already under way when it's first planned only gets the share of its amount for the slots still ahead. The plan doesn't know what was exported earlier in the day, so a share of the day is the safe guess.
 - Plans are kept over a restart, so a restart doesn't plan the day again.
@@ -67,7 +69,7 @@ Instead of charging whenever the price is below the cheap threshold and discharg
 
 | Entity | What it does |
 |---|---|
-| `number.…_tariff_plan_kwh_to_buy` / `…_to_sell` | **Tariff Plan kWh to Buy / to Sell**, 0–1000 kWh. Change the daily amounts from a dashboard or an automation (e.g. from the solar forecast) without Configure; 0 turns that side of the plan off |
+| `number.…_tariff_plan_kwh_to_buy` / `…_to_sell` | **Tariff Plan kWh to Buy / to Sell**, 0–1000 kWh. Change the daily amounts from a dashboard or an automation (e.g. from the solar forecast) without Configure. 0 plans nothing that day (*since beta.12*; before, it turned that side off, and Tariff Manager then charged or sold by the threshold alone). To stop planning, pause the plan below or clear the amount in Configure |
 | `switch.…_tariff_price_plan` | **Tariff Price Plan**. Off pauses the plan, e.g. while a car charges: nothing planned charges or discharges. On again, the slots still ahead apply. Kept over a restart |
 
 The **Tariff Mode** sensor shows the plan in its attributes: `planned_slots`, `planned_power_kw` (the power it planned with) and `plan_paused`. So does the Tariff view of the [generated dashboard](Dashboard#tariff), in its **Price Plan** and **Planned Slots** cards.
@@ -131,12 +133,34 @@ The defaults in Configure:
 
 ---
 
+## Virtual Slot Scheduler on LifeLynk inverters
+
+*beta.12* ([#51](https://github.com/MarcinG81/SunSynk_HA_Integration/issues/51))
+
+A LifeLynk X lays out its timer differently from the Sunsynk and Deye hybrids, and the portal refused every window the scheduler wrote:
+
+| | Most inverters | LifeLynk X (as reported) |
+|---|---|---|
+| Timer slots | 6, slot 6 wrapping into slot 1 | 4, with `sellTime5` as slot 4's end (23:59) |
+| Grid Charge tick | `time1on` | `time1On` |
+| Charge / discharge current | `chargeCurrent` / `dischargeCurrent` | none |
+| Slot power | up to the rated power | 2000 W at most, on a 3.6 kW inverter |
+
+The scheduler now uses the slots and names the inverter reports. With fewer than six slots:
+- **slot 1 starts at 00:00** and holds what runs over midnight, slot 2 the earlier boundary and the rest the later one. `sellTime5` is left alone;
+- **a slot's power** is kept to the highest power in your own timer, since the model doesn't report its range;
+- **a window's `current`** is left out, with a warning in the log, when the inverter has no setting for it. The charge rate is then what the battery settings allow.
+
+Six-slot inverters are unchanged. This is new and still being tested; Tariff Manager's own currents aren't adapted to these models yet.
+
+---
+
 ## Settings backup and restore
 
 | Action | Fields | What it does |
 |---|---|---|
 | `sunsynk.backup_settings` | `serial` | Saves everything the inverter reports in its settings to `/config/sunsynk_backups/` |
-| `sunsynk.restore_settings` | `serial`, `file`, `dry_run` (default on) | Puts a backup back: only the settings the integration can write and check, and only those that differ. The dry run lists them first. Refused while Tariff Manager or the Virtual Slot Scheduler is driving the inverter |
+| `sunsynk.restore_settings` | `serial`, `file`, `dry_run` (default on) | Puts a backup back: only the settings the integration can write and check, and only those that differ. The dry run lists them first. Refused while Tariff Manager or the Virtual Slot Scheduler is driving the inverter. On Deye Cloud, settings it can't change are listed as left out and the rest is put back (*beta.12*) |
 
 ---
 
